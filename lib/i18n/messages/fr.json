@@ -1,0 +1,235 @@
+{
+  "app": {
+    "name": "Zwanga Hub Partner",
+    "tagline": "L'espace des partenaires Zwanga"
+  },
+  "landing": {
+    "skip": "Aller au contenu",
+    "nav": {
+      "partners": "Partenaires",
+      "how": "Comment ça marche",
+      "benefits": "Avantages",
+      "login": "Se connecter"
+    },
+    "hero": {
+      "eyebrow": "Le programme partenaires de Zwanga",
+      "title": "Développez vos revenus avec Zwanga",
+      "subtitle": "Zwanga Hub Partner réunit les propriétaires de véhicules, les agents terrain et les leaders de communautés qui font avancer le covoiturage en RDC. Suivez votre activité, vos gains et vos retraits au même endroit, depuis votre téléphone.",
+      "cta": "Devenir partenaire",
+      "secondary": "J'ai déjà un compte",
+      "note": "Avec votre compte Zwanga habituel. Rien à télécharger."
+    },
+    "preview": {
+      "label": "Exemple d'écran",
+      "earnings": "Vos gains",
+      "period": "Ce mois-ci",
+      "referrals": "Vos filleuls",
+      "active": "actifs",
+      "withdraw": "Retirer vers Mobile Money"
+    },
+    "partners": {
+      "title": "Trois façons de devenir partenaire",
+      "intro": "Choisissez une ou plusieurs activités. Votre espace s'adapte à ce que vous faites.",
+      "soon": "Ouverture prochaine",
+      "fleet": {
+        "title": "Propriétaires de véhicules",
+        "text": "Mettez vos véhicules à disposition et suivez leurs revenus en toute transparence.",
+        "p1": "Trajets et revenus suivis véhicule par véhicule",
+        "p2": "Décomptes clairs et versements réguliers",
+        "p3": "Échéances des documents (assurance, contrôle technique) rappelées"
+      },
+      "field": {
+        "title": "Agents marketing terrain",
+        "text": "Recrutez de nouveaux conducteurs et passagers, et touchez une prime pour chaque inscription validée.",
+        "p1": "Saisie des prospects, même sans réseau",
+        "p2": "Suivi de l'inscription jusqu'à la première course",
+        "p3": "Objectifs et primes visibles à tout moment"
+      },
+      "affiliate": {
+        "title": "Affiliés et leaders de communauté",
+        "text": "Églises, associations, groupements : partagez votre code et gagnez sur l'activité de vos filleuls.",
+        "p1": "Code et lien à partager par WhatsApp, SMS ou QR code",
+        "p2": "Gains à l'inscription, puis sur l'activité de vos filleuls",
+        "p3": "Le leader suit les résultats de chaque relais"
+      }
+    },
+    "how": {
+      "title": "Comment ça marche",
+      "s1": "Connectez-vous",
+      "s1Text": "avec le numéro et le code PIN de votre compte Zwanga.",
+      "s2": "Créez votre espace",
+      "s2Text": "et choisissez vos activités : véhicules, terrain ou communauté.",
+      "s3": "Complétez votre dossier",
+      "s3Text": "pièce d'identité et compte Mobile Money à votre nom.",
+      "s4": "Vérification et contrat",
+      "s4Text": "Zwanga vérifie votre dossier, puis vous acceptez votre contrat en ligne.",
+      "s5": "Commencez à gagner",
+      "s5Text": "suivez vos résultats et retirez vos gains."
+    },
+    "benefits": {
+      "title": "Pensé pour vous, sur le terrain",
+      "mobileMoney": "Retraits Mobile Money",
+      "mobileMoneyText": "M-Pesa, Orange Money ou Airtel Money, sur un compte vérifié à votre nom.",
+      "currency": "CDF ou USD, sans surprise",
+      "currencyText": "Chaque gain reste dans sa devise. Aucune conversion cachée.",
+      "transparency": "Tout est traçable",
+      "transparencyText": "Chaque gain indique d'où il vient, et vos décomptes restent consultables.",
+      "security": "Vos données protégées",
+      "securityText": "Vous ne voyez de vos filleuls que l'essentiel, et chaque versement est contrôlé.",
+      "phone": "Fait pour votre téléphone",
+      "phoneText": "Léger, installable comme une application, utilisable avec une connexion faible.",
+      "language": "Dans votre langue",
+      "languageText": "En français, bientôt en lingala et en swahili."
+    },
+    "community": {
+      "title": "Votre communauté avance avec Zwanga",
+      "text": "Le leader partage son code, les relais animent leurs groupes, et chacun suit ses filleuls et ses gains dans un tableau de bord simple.",
+      "cta": "Inscrire ma communauté"
+    },
+    "final": {
+      "title": "Prêt à rejoindre Zwanga Hub Partner ?",
+      "text": "Créez votre espace en quelques minutes. Zwanga vérifie chaque demande avant de l'activer."
+    },
+    "footer": {
+      "operator": "Zwanga Hub Partner est exploité par Bisotech GIE.",
+      "rights": "© 2026 Zwanga"
+    }
+  },
+  "common": {
+    "loading": "Chargement…",
+    "retry": "Réessayer",
+    "back": "Retour",
+    "cancel": "Annuler",
+    "logout": "Se déconnecter",
+    "language": "Langue",
+    "offline": "Vous êtes hors ligne. Les données affichées peuvent ne pas être à jour.",
+    "required": "obligatoire"
+  },
+  "errors": {
+    "generic": "Une erreur est survenue. Réessayez.",
+    "network": "Connexion impossible. Vérifiez votre réseau.",
+    "backendUnavailable": "Le service Zwanga est momentanément indisponible.",
+    "accessDenied": "Vous n'avez pas accès à cet espace.",
+    "invalidCredentials": "Numéro ou code PIN incorrect.",
+    "tooManyAttempts": "Trop de tentatives. Patientez une minute.",
+    "validation": "Vérifiez les champs signalés.",
+    "sessionExpired": "Votre session a expiré. Reconnectez-vous."
+  },
+  "mock": {
+    "banner": "Mode démonstration : les données partenaires sont simulées tant que le backend Zwanga ne fournit pas les endpoints partenaires.",
+    "activate": "Simuler la validation par Zwanga",
+    "activating": "Validation…"
+  },
+  "login": {
+    "title": "Connexion",
+    "subtitle": "Utilisez le numéro et le code PIN de votre compte Zwanga.",
+    "phone": "Numéro de téléphone",
+    "phoneHint": "Comme dans l'application : 0812345678 ou +243812345678",
+    "phoneInvalid": "Numéro invalide.",
+    "pin": "Code PIN (4 chiffres)",
+    "pinInvalid": "Le code PIN contient 4 chiffres.",
+    "submit": "Se connecter",
+    "submitting": "Connexion…",
+    "forgotPin": "Code PIN oublié ? Réinitialisez-le depuis l'application Zwanga.",
+    "singleSession": "Se connecter ici ferme votre session dans l'application mobile Zwanga."
+  },
+  "orgs": {
+    "title": "Mes espaces partenaires",
+    "empty": "Vous n'avez pas encore d'espace partenaire.",
+    "create": "Créer un espace partenaire",
+    "open": "Ouvrir",
+    "invited": "Invitation en attente"
+  },
+  "create": {
+    "title": "Créer un espace partenaire",
+    "intro": "Zwanga vérifie chaque demande avant de l'activer. Vous pourrez compléter votre dossier ensuite.",
+    "displayName": "Nom affiché",
+    "displayNameHint": "Par exemple : Église Béthel Kintambo, ou votre nom.",
+    "legalName": "Raison sociale",
+    "legalNameHint": "Si l'organisation est enregistrée (RCCM ou statuts).",
+    "legalType": "Vous êtes",
+    "partnerTypes": "Activités demandées",
+    "partnerTypesHint": "Choisissez une ou plusieurs activités.",
+    "submit": "Envoyer la demande",
+    "submitting": "Envoi…"
+  },
+  "dashboard": {
+    "hello": "Bonjour {name}",
+    "onboardingIntro": "Votre espace sera opérationnel une fois votre dossier vérifié et votre contrat accepté.",
+    "step": "Étape {current} sur {total}",
+    "activeIntro": "Votre espace est actif.",
+    "earnings": "Vos gains",
+    "referrals": "Vos filleuls",
+    "withdraw": "Retirer",
+    "notYetAvailable": "Disponible prochainement",
+    "readOnly": "Votre espace est suspendu : vous pouvez consulter votre historique, mais aucune nouvelle opération n'est possible."
+  },
+  "lifecycle": {
+    "PROSPECT": "Demande créée",
+    "IN_REVIEW": "En vérification",
+    "APPROVED": "Approuvé",
+    "CONTRACTING": "Contrat à accepter",
+    "ACTIVE": "Actif"
+  },
+  "status": {
+    "PROSPECT": "Dossier à compléter",
+    "IN_REVIEW": "En vérification",
+    "DOCUMENTS_REQUIRED": "Documents à compléter",
+    "APPROVED": "Approuvé",
+    "CONTRACTING": "Contrat à accepter",
+    "ACTIVE": "Actif",
+    "REJECTED": "Refusé",
+    "SUSPENDED": "Suspendu",
+    "CLOSED": "Clôturé"
+  },
+  "partnerType": {
+    "FLEET_OWNER": "Propriétaire de véhicules",
+    "FLEET_OWNER_hint": "Mettre des véhicules à disposition et suivre leurs revenus.",
+    "FIELD_MARKETING": "Agent marketing terrain",
+    "FIELD_MARKETING_hint": "Recruter des conducteurs et passagers, toucher des primes.",
+    "AFFILIATE": "Affilié ou leader de communauté",
+    "AFFILIATE_hint": "Parrainer des membres (église, association…) et gagner sur leur activité.",
+    "CORPORATE": "Entreprise",
+    "TRAVEL_OPERATOR": "Agence de voyage",
+    "GOVERNMENT": "Institution"
+  },
+  "legalType": {
+    "INDIVIDUAL": "Une personne",
+    "CHURCH": "Une église",
+    "ASSOCIATION": "Une association",
+    "COMPANY": "Une entreprise"
+  },
+  "role": {
+    "ORG_ADMIN": "Administrateur",
+    "ORG_MANAGER": "Gestionnaire",
+    "FLEET_MANAGER": "Gestionnaire de flotte",
+    "FIELD_SUPERVISOR": "Superviseur terrain",
+    "FIELD_AGENT": "Agent terrain",
+    "COMMUNITY_LEADER": "Leader de communauté",
+    "COMMUNITY_RELAY": "Relais",
+    "FINANCE_VIEWER": "Lecture finances",
+    "FINANCE_MANAGER": "Responsable finances",
+    "APPROVER": "Approbateur",
+    "VIEWER": "Lecture seule",
+    "HR_MANAGER": "Ressources humaines",
+    "TRAVEL_AGENT": "Agent de voyage"
+  },
+  "nav": {
+    "dashboard": "Accueil",
+    "referrals": "Vos filleuls",
+    "community": "Communauté",
+    "campaigns": "Campagnes",
+    "vehicles": "Véhicules",
+    "earnings": "Vos gains",
+    "withdraw": "Retirer",
+    "contracts": "Contrats",
+    "documents": "Documents",
+    "members": "Membres",
+    "support": "Assistance",
+    "switchOrg": "Changer d'espace"
+  },
+  "module": {
+    "comingSoon": "Cette section arrive dans un prochain sprint.",
+    "denied": "Vous n'avez pas accès à cette section."
+  }
+}
