@@ -1,10 +1,11 @@
 'use client';
 
 import clsx from 'clsx';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useT } from '@/components/providers';
 import { StatusBadge } from '@/components/status-badge';
-import { Alert, Button, Card } from '@/components/ui';
+import { Alert, Button, Card, buttonClass } from '@/components/ui';
 import {
   useCapabilitiesQuery,
   useMockActivateOrganizationMutation,
@@ -83,7 +84,13 @@ export default function DashboardPage() {
         </Card>
       )}
 
-      {status === 'ACTIVE' && <p className="text-sm text-muted">{t('dashboard.activeIntro')}</p>}
+      {status === 'ACTIVE' && capabilities.activePartnerTypes.includes('FIELD_MARKETING') ? (
+        <Card className="flex flex-col gap-3">
+          <h2 className="text-lg font-semibold">Votre espace terrain</h2>
+          <p className="text-sm text-muted">Suivez vos conducteurs démarchés, votre objectif du mois et vos tickets.</p>
+          <Link href={`/o/${organizationId}/terrain`} className={buttonClass('primary', 'w-fit')}>Ouvrir le suivi terrain</Link>
+        </Card>
+      ) : status === 'ACTIVE' && <p className="text-sm text-muted">{t('dashboard.activeIntro')}</p>}
 
       {(status === 'ACTIVE' || isReadOnly(status)) && (
         <div className="grid gap-3 sm:grid-cols-3">

@@ -12,6 +12,13 @@ describe('partners API simulation', () => {
   const create = (who: PartnerIdentity, partnerTypes: string[]) =>
     call(who, 'POST', 'organizations', { displayName: 'Église Béthel', legalType: 'CHURCH', partnerTypes })
       .body as MyOrganization;
+  const createField = () => {
+    process.env.PARTNERS_AUTH_MOCK = 'true';
+    const org = (call(alice, 'GET', 'me/organizations').body as { items: MyOrganization[] }).items[0];
+    delete process.env.PARTNERS_AUTH_MOCK;
+    store.organizations.get(org.id)!.members[0].roles = ['FIELD_SUPERVISOR'];
+    return org;
+  };
 
   beforeEach(() => {
     store = { organizations: new Map() };
@@ -77,5 +84,40 @@ describe('partners API simulation', () => {
 
   it('answers unknown routes with a stable error code', () => {
     expect(call(alice, 'GET', 'nope')).toEqual({ status: 404, body: { error: { code: 'NOT_FOUND', message: 'Ressource inconnue', details: undefined } } });
+  });
+
+  it('keeps an agent on their own drivers and tickets while a supervisor can see the team', () => {
+    const org = createField();
+    const base = `organizations/${org.id}/field`;
+    store.organizations.get(org.id)!.members.push({ userId: bob.userId, status: 'ACTIVE', roles: ['FIELD_AGENT'] });
+    const aliceLead = call(alice, 'POST', `${base}/leads`, { firstName: 'Jean', lastName: 'Kabuya', phone: '0812345678', city: 'Kinshasa' });
+    const bobLead = call(bob, 'POST', `${base}/leads`, { firstName: 'Paul', lastName: 'Ilunga', phone: '0898765432', city: 'Goma' });
+    expect(aliceLead.status).toBe(201);
+    expect(bobLead.status).toBe(201);
+    expect((call(bob, 'GET', `${base}/overview`).body as { leads: unknown[] }).leads).toHaveLength(1);
+    expect(call(bob, 'POST', `${base}/tickets`, { subject: 'Panne application', message: 'Le conducteur ne peut pas continuer.', category: 'TECHNICAL', leadId: (aliceLead.body as { id: string }).id }).status).toBe(403);
+    expect(call(bob, 'POST', `${base}/tickets`, { subject: 'Panne application', message: 'Le conducteur ne peut pas continuer.', category: 'TECHNICAL', leadId: (bobLead.body as { id: string }).id }).status).toBe(201);
+    expect((call(bob, 'GET', `${base}/tickets`).body as { items: unknown[] }).items).toHaveLength(1);
+    expect((call(alice, 'GET', `${base}/overview`).body as { leads: unknown[] }).leads).toHaveLength(2);
+    expect((call(alice, 'GET', `${base}/tickets`).body as { items: unknown[] }).items).toHaveLength(1);
+  });
+
+  it('does not let partner members create or remove agents', () => {
+    const org = createField();
+    const base = `organizations/${org.id}/field`;
+    expect(call(alice, 'POST', `${base}/members`, { phone: '0811111111', role: 'FIELD_AGENT' }).status).toBe(404);
+    expect(call(alice, 'DELETE', `${base}/members/${bob.userId}`).status).toBe(404);
+    expect(call(alice, 'POST', 'organizations', { displayName: 'Terrain', legalType: 'COMPANY', partnerTypes: ['FIELD_MARKETING'] }).status).toBe(403);
+  });
+
+  it('keeps field history readable while a suspended organization cannot write', () => {
+    const org = createField();
+    const base = `organizations/${org.id}/field`;
+    call(alice, 'POST', `${base}/leads`, { firstName: 'Jean', lastName: 'Kabuya', phone: '0812345678', city: 'Kinshasa' });
+    store.organizations.get(org.id)!.status = 'SUSPENDED';
+    expect(call(alice, 'GET', `${base}/overview`).status).toBe(200);
+    expect(call(alice, 'GET', `${base}/tickets`).status).toBe(200);
+    expect(call(alice, 'POST', `${base}/leads`, { firstName: 'Paul', lastName: 'Ilunga', phone: '0898765432', city: 'Goma' }).status).toBe(403);
+    expect(call(alice, 'POST', `${base}/tickets`, { subject: 'Problème conducteur', message: 'Le dossier ne progresse pas.', category: 'DRIVER' }).status).toBe(403);
   });
 });

@@ -45,6 +45,60 @@ export interface CreateOrganizationInput {
   readonly partnerTypes: PartnerType[];
 }
 
+export type FieldLeadStatus = 'CONTACTED' | 'REGISTERED' | 'ONBOARDING' | 'KYC_PENDING' | 'KYC_REJECTED' | 'KYC_APPROVED' | 'READY_TO_DRIVE' | 'FIRST_TRIP';
+
+export interface FieldLead {
+  readonly id: string;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly phone: string;
+  readonly city: string;
+  readonly status: FieldLeadStatus;
+  readonly agentId: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface FieldOverview {
+  readonly target: { readonly period: string; readonly goal: number; readonly achieved: number } | null;
+  readonly leads: FieldLead[];
+}
+
+export interface CreateFieldLeadInput {
+  readonly organizationId: string;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly phone: string;
+  readonly city: string;
+}
+
+export type FieldTicketStatus = 'OPEN' | 'IN_PROGRESS' | 'WAITING_USER' | 'RESOLVED' | 'CLOSED';
+export interface FieldTicket {
+  readonly id: string;
+  readonly subject: string;
+  readonly message: string;
+  readonly category: 'DRIVER' | 'TECHNICAL' | 'SAFETY' | 'OTHER';
+  readonly status: FieldTicketStatus;
+  readonly createdAt: string;
+  readonly authorId: string;
+}
+
+export interface CreateFieldTicketInput {
+  readonly organizationId: string;
+  readonly subject: string;
+  readonly message: string;
+  readonly category: FieldTicket['category'];
+  readonly leadId?: string;
+}
+
+export interface FieldMember {
+  readonly userId: string;
+  readonly name: string;
+  readonly phone: string | null;
+  readonly role: 'ORG_ADMIN' | 'FIELD_AGENT' | 'FIELD_SUPERVISOR';
+  readonly status: 'ACTIVE' | 'REMOVED';
+}
+
 export const API_ERROR_CODES = [
   'VALIDATION_FAILED',
   'UNAUTHENTICATED',

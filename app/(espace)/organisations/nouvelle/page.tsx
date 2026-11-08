@@ -102,7 +102,7 @@ export default function NewOrganisationPage() {
             <p id="types-hint" className={typesError ? 'text-xs font-medium text-danger' : 'text-xs text-muted'}>
               {t('create.partnerTypesHint')}
             </p>
-            {MVP_PARTNER_TYPES.map((type) => (
+            {MVP_PARTNER_TYPES.filter((type) => type !== 'FIELD_MARKETING').map((type) => (
               <label
                 key={type}
                 className="flex cursor-pointer items-start gap-3 rounded-lg border border-line p-3 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50"

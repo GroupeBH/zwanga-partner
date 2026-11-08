@@ -6,6 +6,8 @@ import type {
   Capabilities,
   MyOrganization,
   PartnerIdentity,
+  FieldLead,
+  FieldTicket,
 } from '@/lib/api/types';
 import { eligibleFeatures } from '@/lib/domain/access';
 import {
@@ -33,12 +35,14 @@ interface MockOrganization {
   legalType: MyOrganization['legalType'];
   status: OrganizationStatus;
   partnerTypes: MyOrganization['partnerTypes'];
-  members: { userId: string; status: 'INVITED' | 'ACTIVE'; roles: OrgRole[] }[];
+  members: { userId: string; status: 'INVITED' | 'ACTIVE' | 'REMOVED'; roles: OrgRole[]; phone?: string }[];
   contractFeatures: FeatureCode[];
 }
 
 export interface MockStore {
   organizations: Map<string, MockOrganization>;
+  leads?: Map<string, FieldLead[]>;
+  tickets?: Map<string, FieldTicket[]>;
 }
 
 export interface MockResult {
@@ -69,6 +73,29 @@ const createSchema = z.object({
     .max(MVP_PARTNER_TYPES.length)
     .refine((list) => new Set(list).size === list.length, 'Catégories en double'),
 });
+
+const leadSchema = z.object({
+  firstName: z.string().trim().min(2).max(80),
+  lastName: z.string().trim().min(2).max(80),
+  phone: z.string().trim().regex(/^\+?[0-9]{9,15}$/),
+  city: z.string().trim().min(2).max(100),
+});
+const ticketSchema = z.object({
+  subject: z.string().trim().min(5).max(120),
+  message: z.string().trim().min(10).max(5000),
+  category: z.enum(['DRIVER', 'TECHNICAL', 'SAFETY', 'OTHER']),
+  leadId: z.uuid().optional(),
+});
+function createDemoFieldOrg(store: MockStore, userId: string, role: OrgRole = 'FIELD_AGENT'): MockOrganization {
+  const org: MockOrganization = {
+    id: randomUUID(), displayName: 'Équipe terrain Zwanga', legalName: null, legalType: 'COMPANY', status: 'ACTIVE',
+    partnerTypes: [{ type: 'FIELD_MARKETING', status: 'ACTIVE' }],
+    members: [{ userId, status: 'ACTIVE', roles: [role] }],
+    contractFeatures: ['marketing.campaigns'],
+  };
+  store.organizations.set(org.id, org);
+  return org;
+}
 
 const ONBOARDING: ReadonlySet<OrganizationStatus> = new Set([
   'PROSPECT',
@@ -124,7 +151,7 @@ function toMine(org: MockOrganization, userId: string): MyOrganization {
     displayName: org.displayName,
     legalType: org.legalType,
     status: org.status,
-    membershipStatus: member.status,
+    membershipStatus: member.status === 'ACTIVE' ? 'ACTIVE' : 'INVITED',
     roles: [...member.roles].sort(),
     partnerTypes: org.partnerTypes,
   };
@@ -148,12 +175,19 @@ export function handlePartnersMock(
     const member = org?.members.find((m) => m.userId === userId && m.status === 'ACTIVE');
     return org && member ? { org, member } : null;
   };
+  const fieldAccess = (orgId: string, permission: Permission) => {
+    const access = membership(orgId);
+    return access && computeCapabilities(access.org, access.member.roles).permissions.includes(permission) ? access : null;
+  };
 
   if (method === 'GET' && path === 'me') return { status: 200, body: identity };
 
   if (method === 'GET' && path === 'me/organizations') {
+    if (process.env.PARTNERS_AUTH_MOCK === 'true' && ![...store.organizations.values()].some((org) => org.members.some((member) => member.userId === userId))) {
+      createDemoFieldOrg(store, userId);
+    }
     const items = [...store.organizations.values()]
-      .filter((o) => o.members.some((m) => m.userId === userId))
+      .filter((o) => o.members.some((m) => m.userId === userId && m.status !== 'REMOVED'))
       .map((o) => toMine(o, userId))
       .sort((a, b) => a.displayName.localeCompare(b.displayName, 'fr'));
     return { status: 200, body: { items } };
@@ -167,6 +201,7 @@ export function handlePartnersMock(
       });
     }
     const input = parsed.data;
+    if (input.partnerTypes.includes('FIELD_MARKETING')) return error(403, 'ACCESS_DENIED', 'Les espaces terrain sont créés par Zwanga');
     const org: MockOrganization = {
       id: randomUUID(),
       displayName: input.displayName,
@@ -185,6 +220,55 @@ export function handlePartnersMock(
     const access = membership(parts[1]);
     if (!access) return error(403, 'ACCESS_DENIED', 'Accès refusé', { reason: 'NOT_A_MEMBER' });
     return { status: 200, body: computeCapabilities(access.org, access.member.roles) };
+  }
+
+  if (parts[0] === 'organizations' && parts[2] === 'field') {
+    const orgId = parts[1];
+    store.leads ??= new Map();
+    store.tickets ??= new Map();
+    const leads = store.leads.get(orgId) ?? [];
+    const tickets = store.tickets.get(orgId) ?? [];
+    const canSeeTeam = Boolean(fieldAccess(orgId, 'recruits.read_team'));
+    if (method === 'GET' && parts[3] === 'overview' && parts.length === 4) {
+      const access = fieldAccess(orgId, 'recruits.read_own');
+      if (!access) return error(403, 'ACCESS_DENIED', 'Accès refusé');
+      const visible = canSeeTeam ? leads : leads.filter((lead) => lead.agentId === userId);
+      const period = new Date().toISOString().slice(0, 7);
+      return { status: 200, body: {
+        target: { period, goal: 10, achieved: visible.filter((lead) => lead.status === 'FIRST_TRIP' && lead.updatedAt.startsWith(period)).length },
+        leads: visible.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      } };
+    }
+    if (method === 'POST' && parts[3] === 'leads' && parts.length === 4) {
+      if (!fieldAccess(orgId, 'leads.create')) return error(403, 'ACCESS_DENIED', 'Accès refusé');
+      const parsed = leadSchema.safeParse(body);
+      if (!parsed.success) return error(400, 'VALIDATION_FAILED', 'Conducteur invalide');
+      if (leads.some((lead) => lead.phone === parsed.data.phone)) return error(409, 'CONFLICT', 'Conducteur déjà démarché');
+      const now = new Date().toISOString();
+      const lead: FieldLead = { id: randomUUID(), ...parsed.data, status: 'CONTACTED', agentId: userId, createdAt: now, updatedAt: now };
+      store.leads.set(orgId, [...leads, lead]);
+      return { status: 201, body: lead };
+    }
+    if (method === 'GET' && parts[3] === 'tickets' && parts.length === 4) {
+      if (!fieldAccess(orgId, 'support.tickets.read')) return error(403, 'ACCESS_DENIED', 'Accès refusé');
+      return { status: 200, body: { items: (canSeeTeam ? tickets : tickets.filter((ticket) => ticket.authorId === userId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) } };
+    }
+    if (method === 'POST' && parts[3] === 'tickets' && parts.length === 4) {
+      if (!fieldAccess(orgId, 'support.tickets')) return error(403, 'ACCESS_DENIED', 'Accès refusé');
+      const parsed = ticketSchema.safeParse(body);
+      if (!parsed.success) return error(400, 'VALIDATION_FAILED', 'Ticket invalide');
+      if (parsed.data.leadId && !leads.some((lead) => lead.id === parsed.data.leadId && (canSeeTeam || lead.agentId === userId))) {
+        return error(403, 'ACCESS_DENIED', 'Accès refusé');
+      }
+      const ticket: FieldTicket = { id: randomUUID(), ...parsed.data, status: 'OPEN', createdAt: new Date().toISOString(), authorId: userId };
+      store.tickets.set(orgId, [...tickets, ticket]);
+      return { status: 201, body: ticket };
+    }
+    if (method === 'GET' && parts[3] === 'members' && parts.length === 4) {
+      const access = membership(orgId);
+      if (!access || !access.member.roles.some((role) => role === 'ORG_ADMIN' || role === 'FIELD_SUPERVISOR') || !['ACTIVE', 'SUSPENDED', 'CLOSED'].includes(access.org.status)) return error(403, 'ACCESS_DENIED', 'Accès refusé');
+      return { status: 200, body: { items: access.org.members.filter((member) => member.status === 'ACTIVE').map((member) => ({ userId: member.userId, name: member.userId === userId ? 'Vous' : 'Compte Zwanga', phone: member.phone ?? null, role: member.roles[0], status: member.status })) } };
+    }
   }
 
   // Raccourci de démonstration : simule la validation par Zwanga et un contrat accepté.

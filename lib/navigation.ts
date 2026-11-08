@@ -10,13 +10,14 @@ export const SECTIONS = {
   filleuls: { label: 'nav.referrals', anyOf: ['referrals.read'], sprint: 3 },
   communaute: { label: 'nav.community', anyOf: ['referrals.read_community'], sprint: 3 },
   campagnes: { label: 'nav.campaigns', anyOf: ['campaigns.read'], sprint: 4 },
+  terrain: { label: 'nav.field', anyOf: ['recruits.read_own', 'recruits.read_team'], sprint: 2 },
   vehicules: { label: 'nav.vehicles', anyOf: ['vehicles.read'], sprint: 6 },
   gains: { label: 'nav.earnings', anyOf: ['earnings.read', 'fleet_earnings.read'], sprint: 5 },
   retirer: { label: 'nav.withdraw', anyOf: ['payouts.request'], sprint: 5 },
   contrats: { label: 'nav.contracts', anyOf: ['contracts.read'], sprint: 2 },
   documents: { label: 'nav.documents', anyOf: ['documents.read'], sprint: 2 },
   membres: { label: 'nav.members', anyOf: ['organization.members.read'], sprint: 2 },
-  assistance: { label: 'nav.support', anyOf: ['support.tickets'], sprint: 2 },
+  assistance: { label: 'nav.support', anyOf: ['support.tickets', 'support.tickets.read'], sprint: 2 },
 } as const satisfies Record<string, { label: MessageKey; anyOf: readonly Permission[]; sprint: number }>;
 
 export type Section = keyof typeof SECTIONS;

@@ -13,23 +13,23 @@
     },
     "hero": {
       "eyebrow": "Le programme partenaires de Zwanga",
-      "title": "Développez vos revenus avec Zwanga",
-      "subtitle": "Zwanga Hub Partner réunit les propriétaires de véhicules, les agents terrain et les leaders de communautés qui font avancer le covoiturage en RDC. Suivez votre activité, vos gains et vos retraits au même endroit, depuis votre téléphone.",
-      "cta": "Devenir partenaire",
+      "title": "Votre activité terrain Zwanga, au même endroit",
+      "subtitle": "Votre administrateur Zwanga crée votre accès. Connectez-vous pour suivre les conducteurs démarchés, leur progression, votre objectif et vos signalements.",
+      "cta": "Accéder à mon espace",
       "secondary": "J'ai déjà un compte",
       "note": "Avec votre compte Zwanga habituel. Rien à télécharger."
     },
     "preview": {
       "label": "Exemple d'écran",
-      "earnings": "Vos gains",
+      "earnings": "Objectif atteint",
       "period": "Ce mois-ci",
-      "referrals": "Vos filleuls",
-      "active": "actifs",
-      "withdraw": "Retirer vers Mobile Money"
+      "referrals": "Conducteurs démarchés",
+      "active": "inscrits",
+      "withdraw": "Signaler un problème"
     },
     "partners": {
-      "title": "Trois façons de devenir partenaire",
-      "intro": "Choisissez une ou plusieurs activités. Votre espace s'adapte à ce que vous faites.",
+      "title": "Les espaces partenaires Zwanga",
+      "intro": "L'espace des agents terrain est disponible sur invitation d'un administrateur Zwanga. Les autres activités arrivent progressivement.",
       "soon": "Ouverture prochaine",
       "fleet": {
         "title": "Propriétaires de véhicules",
@@ -40,10 +40,10 @@
       },
       "field": {
         "title": "Agents marketing terrain",
-        "text": "Recrutez de nouveaux conducteurs et passagers, et touchez une prime pour chaque inscription validée.",
-        "p1": "Saisie des prospects, même sans réseau",
+        "text": "Les administrateurs Zwanga créent votre compte et vous donnent accès à votre équipe terrain.",
+        "p1": "Saisie des conducteurs démarchés",
         "p2": "Suivi de l'inscription jusqu'à la première course",
-        "p3": "Objectifs et primes visibles à tout moment"
+        "p3": "Objectifs mensuels et tickets de support accessibles"
       },
       "affiliate": {
         "title": "Affiliés et leaders de communauté",
@@ -57,8 +57,8 @@
       "title": "Comment ça marche",
       "s1": "Connectez-vous",
       "s1Text": "avec le numéro et le code PIN de votre compte Zwanga.",
-      "s2": "Créez votre espace",
-      "s2Text": "et choisissez vos activités : véhicules, terrain ou communauté.",
+      "s2": "Ouvrez votre espace",
+      "s2Text": "votre administrateur Zwanga crée votre compte et vous affecte à une équipe.",
       "s3": "Complétez votre dossier",
       "s3Text": "pièce d'identité et compte Mobile Money à votre nom.",
       "s4": "Vérification et contrat",
@@ -68,14 +68,14 @@
     },
     "benefits": {
       "title": "Pensé pour vous, sur le terrain",
-      "mobileMoney": "Retraits Mobile Money",
-      "mobileMoneyText": "M-Pesa, Orange Money ou Airtel Money, sur un compte vérifié à votre nom.",
-      "currency": "CDF ou USD, sans surprise",
-      "currencyText": "Chaque gain reste dans sa devise. Aucune conversion cachée.",
-      "transparency": "Tout est traçable",
-      "transparencyText": "Chaque gain indique d'où il vient, et vos décomptes restent consultables.",
-      "security": "Vos données protégées",
-      "securityText": "Vous ne voyez de vos filleuls que l'essentiel, et chaque versement est contrôlé.",
+      "mobileMoney": "Suivi des conducteurs",
+      "mobileMoneyText": "Retrouvez les conducteurs que vous avez démarchés et voyez leur progression jusqu'au premier trajet.",
+      "currency": "Un objectif mensuel clair",
+      "currencyText": "Votre cible et son avancement sont visibles dans votre espace terrain.",
+      "transparency": "Problèmes signalés",
+      "transparencyText": "Créez un ticket et suivez sa prise en charge par l'équipe support.",
+      "security": "Des accès adaptés à votre rôle",
+      "securityText": "Un agent voit ses dossiers ; un superviseur peut suivre ceux de son équipe.",
       "phone": "Fait pour votre téléphone",
       "phoneText": "Léger, installable comme une application, utilisable avec une connexion faible.",
       "language": "Dans votre langue",
@@ -87,8 +87,8 @@
       "cta": "Inscrire ma communauté"
     },
     "final": {
-      "title": "Prêt à rejoindre Zwanga Hub Partner ?",
-      "text": "Créez votre espace en quelques minutes. Zwanga vérifie chaque demande avant de l'activer."
+      "title": "Votre équipe terrain vous attend",
+      "text": "Votre administrateur Zwanga crée votre compte et vous attribue un objectif. Connectez-vous avec votre téléphone et votre PIN."
     },
     "footer": {
       "operator": "Zwanga Hub Partner est exploité par Bisotech GIE.",
@@ -219,6 +219,7 @@
     "referrals": "Vos filleuls",
     "community": "Communauté",
     "campaigns": "Campagnes",
+    "field": "Conducteurs",
     "vehicles": "Véhicules",
     "earnings": "Vos gains",
     "withdraw": "Retirer",

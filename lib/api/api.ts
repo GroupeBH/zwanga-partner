@@ -5,9 +5,15 @@ import type {
   ApiErrorCode,
   Capabilities,
   CreateOrganizationInput,
+  CreateFieldLeadInput,
+  CreateFieldTicketInput,
+  FieldOverview,
+  FieldTicket,
+  FieldMember,
   MyOrganization,
   SessionInfo,
 } from './types';
+import { API_ERROR_CODES } from './types';
 
 /** Mêmes origine et cookies : le navigateur ne parle qu'aux route handlers du portail. */
 const rawBaseQuery = fetchBaseQuery({
@@ -33,13 +39,22 @@ export function errorCode(error: unknown): ApiErrorCode | 'NETWORK' | null {
   if (!error || typeof error !== 'object' || !('status' in error)) return null;
   const { status, data } = error as FetchBaseQueryError;
   if (status === 'FETCH_ERROR' || status === 'TIMEOUT_ERROR') return 'NETWORK';
-  return (data as ApiErrorBody | undefined)?.error?.code ?? 'INTERNAL_ERROR';
+  const body = data as (ApiErrorBody & { code?: string }) | undefined;
+  const code = typeof body?.error === 'object' ? body.error?.code : body?.code;
+  if (code && API_ERROR_CODES.includes(code as ApiErrorCode)) return code as ApiErrorCode;
+  if (status === 400) return 'VALIDATION_FAILED';
+  if (status === 401) return 'UNAUTHENTICATED';
+  if (status === 403) return 'ACCESS_DENIED';
+  if (status === 404) return 'NOT_FOUND';
+  if (status === 409) return 'CONFLICT';
+  if (status === 503) return 'BACKEND_UNAVAILABLE';
+  return 'INTERNAL_ERROR';
 }
 
 export const api = createApi({
   reducerPath: 'api',
   baseQuery,
-  tagTypes: ['Session', 'Organizations', 'Capabilities'],
+  tagTypes: ['Session', 'Organizations', 'Capabilities', 'Field', 'Tickets'],
   endpoints: (builder) => ({
     session: builder.query<SessionInfo, void>({ query: () => 'auth/session', providesTags: ['Session'] }),
     login: builder.mutation<{ ok: true }, { phone: string; pin: string }>({
@@ -74,6 +89,30 @@ export const api = createApi({
       query: (organizationId) => `backend/partners/organizations/${encodeURIComponent(organizationId)}/capabilities`,
       providesTags: (_result, _error, id) => [{ type: 'Capabilities', id }],
     }),
+    fieldOverview: builder.query<FieldOverview, string>({
+      query: (id) => `backend/partners/organizations/${encodeURIComponent(id)}/field/overview`,
+      providesTags: (_result, _error, id) => [{ type: 'Field', id }],
+    }),
+    createFieldLead: builder.mutation<FieldOverview['leads'][number], CreateFieldLeadInput>({
+      query: ({ organizationId, ...body }) => ({
+        url: `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/leads`, method: 'POST', body,
+      }),
+      invalidatesTags: (_result, _error, input) => [{ type: 'Field', id: input.organizationId }],
+    }),
+    fieldTickets: builder.query<{ items: FieldTicket[] }, string>({
+      query: (id) => `backend/partners/organizations/${encodeURIComponent(id)}/field/tickets`,
+      providesTags: (_result, _error, id) => [{ type: 'Tickets', id }],
+    }),
+    createFieldTicket: builder.mutation<FieldTicket, CreateFieldTicketInput>({
+      query: ({ organizationId, ...body }) => ({
+        url: `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/tickets`, method: 'POST', body,
+      }),
+      invalidatesTags: (_result, _error, input) => [{ type: 'Tickets', id: input.organizationId }],
+    }),
+    fieldMembers: builder.query<{ items: FieldMember[] }, string>({
+      query: (id) => `backend/partners/organizations/${encodeURIComponent(id)}/field/members`,
+      providesTags: (_result, _error, id) => [{ type: 'Field', id }],
+    }),
     mockActivateOrganization: builder.mutation<MyOrganization, string>({
       query: (organizationId) => ({
         url: `backend/partners/__mock/organizations/${encodeURIComponent(organizationId)}/activate`,
@@ -92,4 +131,9 @@ export const {
   useCreateOrganizationMutation,
   useCapabilitiesQuery,
   useMockActivateOrganizationMutation,
+  useFieldOverviewQuery,
+  useCreateFieldLeadMutation,
+  useFieldTicketsQuery,
+  useCreateFieldTicketMutation,
+  useFieldMembersQuery,
 } = api;

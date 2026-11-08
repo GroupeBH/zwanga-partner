@@ -2,14 +2,12 @@ import {
   ArrowRight,
   Car,
   Check,
-  Coins,
   Languages,
   Megaphone,
   ReceiptText,
   ShieldCheck,
   Smartphone,
   UsersRound,
-  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -19,21 +17,21 @@ import { buttonClass } from '@/components/ui';
 import type { MessageKey } from '@/lib/i18n';
 import { getServerT } from '@/lib/i18n/server';
 
-/** Inscription : connexion puis directement le formulaire de création d'espace. */
-const JOIN_HREF = '/connexion?suite=/organisations/nouvelle';
+const JOIN_HREF = '/connexion';
+const COMMUNITY_HREF = '/connexion?suite=/organisations/nouvelle';
 
 const PARTNERS: { key: 'fleet' | 'field' | 'affiliate'; icon: LucideIcon; tint: string; soon?: boolean }[] = [
-  { key: 'affiliate', icon: UsersRound, tint: 'bg-lime-100 text-lime-900' },
   { key: 'field', icon: Megaphone, tint: 'bg-accent-50 text-accent-800' },
+  { key: 'affiliate', icon: UsersRound, tint: 'bg-lime-100 text-lime-900', soon: true },
   // Module flotte : ouvert après validation juridique du régime de transport rémunéré (§1.4).
   { key: 'fleet', icon: Car, tint: 'bg-brand-50 text-brand-800', soon: true },
 ];
 
 const BENEFITS: { key: string; icon: LucideIcon }[] = [
-  { key: 'mobileMoney', icon: Wallet },
-  { key: 'currency', icon: Coins },
-  { key: 'transparency', icon: ReceiptText },
-  { key: 'security', icon: ShieldCheck },
+  { key: 'mobileMoney', icon: Car },
+  { key: 'currency', icon: ReceiptText },
+  { key: 'transparency', icon: ShieldCheck },
+  { key: 'security', icon: UsersRound },
   { key: 'phone', icon: Smartphone },
   { key: 'language', icon: Languages },
 ];
@@ -116,7 +114,7 @@ export default async function PresentationPage() {
                 </div>
                 <div className="rounded-2xl bg-white p-4 text-ink">
                   <p className="text-sm text-muted">{t('landing.preview.earnings')}</p>
-                  <p className="mt-1 text-3xl font-bold">84 500 FC</p>
+                  <p className="mt-1 text-3xl font-bold">8 / 12</p>
                   <p className="text-xs text-muted">{t('landing.preview.period')}</p>
                   <div className="mt-4 flex h-16 items-end gap-1.5">
                     {[35, 55, 40, 70, 60, 85, 100].map((h, i) => (
@@ -136,7 +134,7 @@ export default async function PresentationPage() {
                     </p>
                   </div>
                   <div className="flex items-center rounded-2xl bg-white p-3 text-xs font-semibold leading-snug text-brand-800">
-                    <Wallet className="mr-2 size-5 shrink-0" />
+                    <ShieldCheck className="mr-2 size-5 shrink-0" />
                     {t('landing.preview.withdraw')}
                   </div>
                 </div>
@@ -167,6 +165,7 @@ export default async function PresentationPage() {
                   </div>
                   <h3 className="text-lg font-semibold">{k(`landing.partners.${key}.title`)}</h3>
                   <p className="text-sm text-muted">{k(`landing.partners.${key}.text`)}</p>
+                  {key === 'field' && <Link href="/connexion" className="text-sm font-semibold text-brand-700 underline underline-offset-2">Accéder à mon espace agent</Link>}
                   <ul className="mt-auto flex flex-col gap-2 text-sm">
                     {['p1', 'p2', 'p3'].map((p) => (
                       <li key={p} className="flex gap-2">
@@ -229,7 +228,7 @@ export default async function PresentationPage() {
               <div className="relative max-w-xl">
                 <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">{t('landing.community.title')}</h2>
                 <p className="mt-3 text-ink/80">{t('landing.community.text')}</p>
-                <Link href={JOIN_HREF} className={buttonClass('primary', 'mt-6 min-h-12 px-6 text-base')}>
+                <Link href={COMMUNITY_HREF} className={buttonClass('primary', 'mt-6 min-h-12 px-6 text-base')}>
                   {t('landing.community.cta')}
                 </Link>
               </div>
