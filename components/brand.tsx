@@ -8,12 +8,12 @@ export function BrandMark({ size = 32, className }: { size?: number; className?:
   return <img src={src} alt="" width={Math.round((size * 207) / 256)} height={size} className={className} />;
 }
 
-export function BrandLockup({ size = 32, className }: { size?: number; className?: string }) {
+export function BrandLockup({ size = 32, className, inverse = false }: { size?: number; className?: string; inverse?: boolean }) {
   return (
     <span className={clsx('inline-flex items-center gap-2', className)}>
       <BrandMark size={size} />
-      <span className="font-semibold leading-tight">
-        Zwanga <span className="text-brand-700">Hub Partner</span>
+      <span className={clsx('font-semibold leading-tight', inverse && 'text-night-ink')}>
+        Zwanga <span className={inverse ? 'text-brand-500' : 'text-brand-700'}>Hub Partner</span>
       </span>
     </span>
   );

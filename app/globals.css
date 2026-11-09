@@ -29,7 +29,14 @@
   --color-muted: #5f5650;
   --color-line: #e7e1dc;
   --color-surface: #ffffff;
-  --color-canvas: #faf8f6;
+  --color-canvas: #f5f3f0;
+
+  /* Barre latérale sombre et chaude : texte clair ≥ 7:1, texte secondaire ≥ 4.5:1. */
+  --color-night: #18120f;
+  --color-night-2: #241c18;
+  --color-night-line: #342a25;
+  --color-night-ink: #f4efeb;
+  --color-night-muted: #a99d95;
   --color-danger: #b42318;
   --color-warning-bg: #fff6e0;
   --color-warning-ink: #6b4a00;
@@ -51,6 +58,19 @@ body {
   background: var(--color-canvas);
   color: var(--color-ink);
   font-family: var(--font-sans);
+}
+
+/* Utilisation au téléphone sur le terrain : pas de délai au toucher, pas de surbrillance grise,
+   et 16 px minimum dans les champs pour qu'iOS ne zoome pas à la saisie. */
+a, button, summary, label, select, input[type='checkbox'], input[type='radio'] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 1023px) {
+  input, select, textarea {
+    font-size: 16px;
+  }
 }
 
 :focus-visible {

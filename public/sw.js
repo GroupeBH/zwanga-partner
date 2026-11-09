@@ -1,9 +1,11 @@
 /* Service worker Zwanga Hub Partner (§10.2).
  * - Pages : réseau d'abord, page hors ligne en secours.
- * - Ressources /_next/static : immuables, servies depuis le cache.
+ * - Ressources /_next/static : servies depuis le cache seulement si le serveur les déclare
+ *   immuables (build de production). En `next dev` les chunks gardent le même nom d'un
+ *   build à l'autre et arrivent en `no-cache` : les mettre en cache servirait du code périmé.
  * - /api/* : jamais mis en cache (données personnelles et financières).
  * La file hors ligne chiffrée des prospects arrivera avec le module terrain (sprint 4). */
-const VERSION = 'zp-v2';
+const VERSION = 'zp-v3';
 const SHELL = ['/offline', '/brand/zwanga-logo.png', '/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -36,7 +38,8 @@ self.addEventListener('fetch', (event) => {
         (cached) =>
           cached ||
           fetch(request).then((response) => {
-            if (response.ok) {
+            const immutable = /\bimmutable\b/.test(response.headers.get('Cache-Control') ?? '');
+            if (response.ok && (immutable || url.pathname.startsWith('/icons/'))) {
               const copy = response.clone();
               caches.open(VERSION).then((cache) => cache.put(request, copy));
             }

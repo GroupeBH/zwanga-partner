@@ -45,6 +45,9 @@ describe('navigation (§10.4)', () => {
     expect(visibleSections({ permissions: ['referrals.read', 'earnings.read'] })).toEqual(['filleuls', 'gains']);
     expect(canOpen('retirer', { permissions: ['earnings.read'] })).toBe(false);
     expect(canOpen('gains', { permissions: ['fleet_earnings.read'] })).toBe(true);
+    expect(visibleSections({ permissions: ['recruits.read_own', 'issues.create'] })).toEqual(['terrain', 'rapports', 'zones', 'parrainage', 'equipe']);
+    // Un superviseur voit « Mon équipe », qui remplace la liste « Membres ».
+    expect(visibleSections({ permissions: ['recruits.read_team', 'organization.members.read'] })).toEqual(['terrain', 'rapports', 'zones', 'parrainage', 'equipe']);
   });
 });
 

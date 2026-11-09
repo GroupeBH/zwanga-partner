@@ -2,23 +2,34 @@ import type { Capabilities } from '@/lib/api/types';
 import type { Permission } from '@/lib/domain/catalog';
 import type { MessageKey } from '@/lib/i18n';
 
+/** Sections du module terrain : réservées aux agents et superviseurs (§ catalogue). */
+const FIELD = ['recruits.read_own', 'recruits.read_team'] as const satisfies readonly Permission[];
+
+/** Rubriques de la barre latérale, dans l'ordre d'affichage. */
+export const NAV_GROUPS = ['field', 'team', 'activity', 'finance', 'admin', 'support'] as const;
+export type NavGroup = (typeof NAV_GROUPS)[number];
+
 /**
  * §10.4 — menus déterminés par les capacités effectives renvoyées par l'API. Le portail n'en déduit
  * rien lui-même : il affiche ce que /capabilities autorise, et l'API refuse de toute façon le reste.
  */
 export const SECTIONS = {
-  filleuls: { label: 'nav.referrals', anyOf: ['referrals.read'], sprint: 3 },
-  communaute: { label: 'nav.community', anyOf: ['referrals.read_community'], sprint: 3 },
-  campagnes: { label: 'nav.campaigns', anyOf: ['campaigns.read'], sprint: 4 },
-  terrain: { label: 'nav.field', anyOf: ['recruits.read_own', 'recruits.read_team'], sprint: 2 },
-  vehicules: { label: 'nav.vehicles', anyOf: ['vehicles.read'], sprint: 6 },
-  gains: { label: 'nav.earnings', anyOf: ['earnings.read', 'fleet_earnings.read'], sprint: 5 },
-  retirer: { label: 'nav.withdraw', anyOf: ['payouts.request'], sprint: 5 },
-  contrats: { label: 'nav.contracts', anyOf: ['contracts.read'], sprint: 2 },
-  documents: { label: 'nav.documents', anyOf: ['documents.read'], sprint: 2 },
-  membres: { label: 'nav.members', anyOf: ['organization.members.read'], sprint: 2 },
-  assistance: { label: 'nav.support', anyOf: ['support.tickets', 'support.tickets.read'], sprint: 2 },
-} as const satisfies Record<string, { label: MessageKey; anyOf: readonly Permission[]; sprint: number }>;
+  terrain: { label: 'nav.field', anyOf: FIELD, sprint: 2, group: 'field' },
+  rapports: { label: 'nav.fieldReports', anyOf: FIELD, sprint: 2, group: 'field' },
+  zones: { label: 'nav.fieldZones', anyOf: FIELD, sprint: 2, group: 'field' },
+  parrainage: { label: 'nav.fieldReferral', anyOf: FIELD, sprint: 2, group: 'field' },
+  equipe: { label: 'nav.team', anyOf: FIELD, sprint: 2, group: 'team' },
+  filleuls: { label: 'nav.referrals', anyOf: ['referrals.read'], sprint: 3, group: 'activity' },
+  communaute: { label: 'nav.community', anyOf: ['referrals.read_community'], sprint: 3, group: 'activity' },
+  campagnes: { label: 'nav.campaigns', anyOf: ['campaigns.read'], sprint: 4, group: 'activity' },
+  vehicules: { label: 'nav.vehicles', anyOf: ['vehicles.read'], sprint: 6, group: 'activity' },
+  gains: { label: 'nav.earnings', anyOf: ['earnings.read', 'fleet_earnings.read'], sprint: 5, group: 'finance' },
+  retirer: { label: 'nav.withdraw', anyOf: ['payouts.request'], sprint: 5, group: 'finance' },
+  contrats: { label: 'nav.contracts', anyOf: ['contracts.read'], sprint: 2, group: 'admin' },
+  documents: { label: 'nav.documents', anyOf: ['documents.read'], sprint: 2, group: 'admin' },
+  membres: { label: 'nav.members', anyOf: ['organization.members.read'], sprint: 2, group: 'team' },
+  assistance: { label: 'nav.support', anyOf: ['support.tickets', 'support.tickets.read'], sprint: 2, group: 'support' },
+} as const satisfies Record<string, { label: MessageKey; anyOf: readonly Permission[]; sprint: number; group: NavGroup }>;
 
 export type Section = keyof typeof SECTIONS;
 
@@ -32,5 +43,7 @@ export function canOpen(section: Section, capabilities: Pick<Capabilities, 'perm
 }
 
 export function visibleSections(capabilities: Pick<Capabilities, 'permissions'>): Section[] {
-  return (Object.keys(SECTIONS) as Section[]).filter((section) => canOpen(section, capabilities));
+  const sections = (Object.keys(SECTIONS) as Section[]).filter((section) => canOpen(section, capabilities));
+  // Dans une équipe terrain, « Mon équipe » contient déjà la liste des membres.
+  return sections.includes('equipe') ? sections.filter((section) => section !== 'membres') : sections;
 }

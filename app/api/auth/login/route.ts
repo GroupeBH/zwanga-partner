@@ -4,7 +4,10 @@ import { isAuthPhoneValid, isPinValid } from '@/lib/auth/phone';
 import { isTrustedMutation } from '@/lib/server/csrf';
 import { apiError } from '@/lib/server/http';
 import { writeSession } from '@/lib/server/session';
-import { login } from '@/lib/server/zwanga-client';
+import { fieldLandingPath } from '@/lib/field-routing';
+import type { MyOrganization } from '@/lib/api/types';
+import { serverConfig } from '@/lib/server/config';
+import { forward, login } from '@/lib/server/zwanga-client';
 
 const schema = z.object({
   phone: z.string().max(32).refine(isAuthPhoneValid),
@@ -22,7 +25,21 @@ export async function POST(request: Request) {
   if (result === 'TOO_MANY_ATTEMPTS') return apiError(429, 'TOO_MANY_ATTEMPTS', 'Trop de tentatives, patientez une minute');
   if (result === 'BACKEND_UNAVAILABLE') return apiError(503, 'BACKEND_UNAVAILABLE', 'Service Zwanga indisponible');
 
-  const response = NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } });
+  let nextPath = '/organisations';
+  if (!serverConfig.partnersApiMock) {
+    try {
+      const memberships = await forward('partners/me/organizations', {
+        headers: { Authorization: `Bearer ${result.accessToken}` },
+      });
+      if (memberships.ok) {
+        const body = await memberships.json() as { items?: MyOrganization[] };
+        if (Array.isArray(body.items)) nextPath = fieldLandingPath(body.items) ?? nextPath;
+      }
+    } catch {
+      // La connexion reste utilisable si la lecture des affectations échoue momentanément.
+    }
+  }
+  const response = NextResponse.json({ ok: true, nextPath }, { headers: { 'Cache-Control': 'no-store' } });
   writeSession(response, result);
   return response;
 }

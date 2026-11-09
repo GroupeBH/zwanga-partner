@@ -142,7 +142,7 @@
   },
   "create": {
     "title": "Créer un espace partenaire",
-    "intro": "Zwanga vérifie chaque demande avant de l'activer. Vous pourrez compléter votre dossier ensuite.",
+    "intro": "Après l'envoi, un administrateur Zwanga sera notifié et validera votre espace avant son activation. Les agents de terrain sont créés séparément par Zwanga.",
     "displayName": "Nom affiché",
     "displayNameHint": "Par exemple : Église Béthel Kintambo, ou votre nom.",
     "legalName": "Raison sociale",
@@ -155,7 +155,7 @@
   },
   "dashboard": {
     "hello": "Bonjour {name}",
-    "onboardingIntro": "Votre espace sera opérationnel une fois votre dossier vérifié et votre contrat accepté.",
+    "onboardingIntro": "Votre demande a été transmise à Zwanga. Un administrateur doit valider l'espace avant son activation.",
     "step": "Étape {current} sur {total}",
     "activeIntro": "Votre espace est actif.",
     "earnings": "Vos gains",
@@ -172,7 +172,7 @@
     "ACTIVE": "Actif"
   },
   "status": {
-    "PROSPECT": "Dossier à compléter",
+    "PROSPECT": "En attente de validation",
     "IN_REVIEW": "En vérification",
     "DOCUMENTS_REQUIRED": "Documents à compléter",
     "APPROVED": "Approuvé",
@@ -219,7 +219,30 @@
     "referrals": "Vos filleuls",
     "community": "Communauté",
     "campaigns": "Campagnes",
-    "field": "Conducteurs",
+    "field": "Suivi conducteurs",
+    "fieldReports": "Rapports",
+    "fieldZones": "Zones affectées",
+    "fieldReferral": "Parrainage",
+    "team": "Mon équipe",
+    "spaces": "Mes espaces",
+    "workspace": "Espace",
+    "menu": "Menu",
+    "closeMenu": "Fermer le menu",
+    "account": "Compte Zwanga",
+    "short": {
+      "terrain": "Conducteurs",
+      "rapports": "Rapport",
+      "equipe": "Équipe",
+      "more": "Plus"
+    },
+    "groups": {
+      "field": "Terrain",
+      "team": "Équipe",
+      "activity": "Activité",
+      "finance": "Finances",
+      "admin": "Administration",
+      "support": "Aide"
+    },
     "vehicles": "Véhicules",
     "earnings": "Vos gains",
     "withdraw": "Retirer",

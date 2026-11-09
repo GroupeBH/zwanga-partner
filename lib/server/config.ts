@@ -3,7 +3,7 @@ import 'server-only';
 /** Configuration serveur, lue à la demande (jamais exposée au navigateur). */
 export const serverConfig = {
   get zwangaApiUrl(): string {
-    return (process.env.ZWANGA_API_URL ?? 'http://localhost:3000/api/v1').replace(/\/+$/, '');
+    return (process.env.ZWANGA_API_URL ?? 'http://localhost:5200/api/v1').replace(/\/+$/, '');
   },
   get partnersApiMock(): boolean {
     return process.env.PARTNERS_API_MOCK === 'true';

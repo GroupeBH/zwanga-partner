@@ -1,102 +1,209 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import clsx from 'clsx';
 import Link from 'next/link';
+import { useEffect, useState, type FormEvent } from 'react';
+import { CircleAlert, Phone, Plus, Search, X } from 'lucide-react';
 import { Alert, Button, TextField, buttonClass } from '@/components/ui';
+import { Sheet } from '@/components/sheet';
 import { useT } from '@/components/providers';
 import { errorCode, useCreateFieldLeadMutation, useFieldOverviewQuery } from '@/lib/api/api';
-import type { Capabilities, FieldLeadStatus } from '@/lib/api/types';
+import type { Capabilities, FieldLead, FieldLeadStatus } from '@/lib/api/types';
+import { BarList, ChartCard } from '@/components/charts';
+import { MyPerformance } from '@/components/field-stats';
+import { LEAD_STATUS_LABEL, statusBreakdown } from '@/lib/field-stats';
+import { FieldPageHeader } from '@/components/field-activity';
 
-const STATUS: Record<FieldLeadStatus, string> = {
-  CONTACTED: 'Contacté',
-  REGISTERED: 'Inscrit',
-  ONBOARDING: 'Inscription conducteur commencée',
-  KYC_PENDING: 'Identité en vérification',
-  KYC_REJECTED: 'Identité refusée',
-  KYC_APPROVED: 'Identité vérifiée',
-  READY_TO_DRIVE: 'Prêt à conduire',
-  FIRST_TRIP: 'Premier trajet effectué',
-};
+/** Recherche tolérante : sans accents ni casse ; téléphone avec ou sans espaces, au format local (0…) ou international. */
+export function matchesLead(lead: Pick<FieldLead, 'firstName' | 'lastName' | 'phone' | 'city'>, query: string): boolean {
+  const normalize = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const terms = normalize(query).split(/\s+/).filter(Boolean);
+  if (!terms.length) return true;
+  const haystack = normalize(`${lead.firstName} ${lead.lastName} ${lead.city}`);
+  const digits = lead.phone.replace(/\D/g, '');
+  return terms.every((term) => {
+    if (haystack.includes(term)) return true;
+    const wanted = term.replace(/\D/g, '');
+    // Format local congolais : « 0812… » correspond à « +243812… ».
+    return wanted.length > 0 && (digits.includes(wanted) || (wanted.startsWith('0') && digits.includes(wanted.slice(1))));
+  });
+}
+
+function statusTone(status: FieldLeadStatus) {
+  if (status === 'FIRST_TRIP') return 'bg-lime-100 text-lime-900';
+  if (status === 'KYC_REJECTED') return 'bg-red-50 text-danger';
+  if (status === 'READY_TO_DRIVE' || status === 'KYC_APPROVED') return 'bg-accent-50 text-accent-800';
+  return 'bg-brand-50 text-brand-800';
+}
 
 export function FieldWorkspace({ organizationId, capabilities }: { organizationId: string; capabilities: Capabilities }) {
   const { t } = useT();
-  const { data, error, isLoading, refetch } = useFieldOverviewQuery(organizationId);
-  const [create, { isLoading: saving, error: saveError }] = useCreateFieldLeadMutation();
+  const { data, error, isLoading, refetch } = useFieldOverviewQuery(organizationId, { pollingInterval: 60_000, refetchOnFocus: true });
+  const [create, { isLoading: saving, error: saveError, reset: resetSave }] = useCreateFieldLeadMutation();
   const [showForm, setShowForm] = useState(false);
+  const [view, setView] = useState<'leads' | 'stats'>('leads');
   const [filter, setFilter] = useState<'all' | 'progress' | 'done'>('all');
+  const [status, setStatus] = useState<FieldLeadStatus | null>(null);
+  const [query, setQuery] = useState('');
+  const [added, setAdded] = useState<string | null>(null);
   const canCreate = capabilities.permissions.includes('leads.create');
   const leads = data?.leads ?? [];
-  const visible = leads.filter((lead) => filter === 'all' || (filter === 'done' ? lead.status === 'FIRST_TRIP' : lead.status !== 'FIRST_TRIP'));
-  const target = data?.target;
+  const teamView = capabilities.permissions.includes('recruits.read_team');
+  const visible = leads.filter((lead) => (status ? lead.status === status : filter === 'all' || (filter === 'done' ? lead.status === 'FIRST_TRIP' : lead.status !== 'FIRST_TRIP')) && matchesLead(lead, query));
+  const counts = { all: leads.length, progress: leads.filter((lead) => lead.status !== 'FIRST_TRIP').length, done: leads.filter((lead) => lead.status === 'FIRST_TRIP').length };
+
+  useEffect(() => {
+    if (!added) return;
+    const timer = window.setTimeout(() => setAdded(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [added]);
+
+  function openForm() {
+    resetSave();
+    setShowForm(true);
+  }
+
+  function selectStatus(key: string) {
+    setStatus((current) => (current === key ? null : (key as FieldLeadStatus)));
+    setFilter('all');
+    setView('leads');
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const fields = new FormData(form);
+    const firstName = String(fields.get('firstName') ?? '').trim();
+    const lastName = String(fields.get('lastName') ?? '').trim();
     const result = await create({
       organizationId,
-      firstName: String(fields.get('firstName') ?? '').trim(),
-      lastName: String(fields.get('lastName') ?? '').trim(),
-      phone: String(fields.get('phone') ?? '').trim(),
+      firstName,
+      lastName,
+      phone: String(fields.get('phone') ?? '').replace(/\s+/g, ''),
       city: String(fields.get('city') ?? '').trim(),
     });
     if ('data' in result) {
       form.reset();
       setShowForm(false);
+      setView('leads');
+      setAdded(`${firstName} ${lastName}`);
     }
   }
 
+  const statusChart = leads.length > 0 && (
+    <ChartCard title="Où en sont les conducteurs ?" subtitle="Statut actuel de chaque dossier · touchez une ligne pour filtrer la liste">
+      <BarList label="Conducteurs par statut" labelWidth="sm:w-64" selected={status} onSelect={selectStatus}
+        bars={statusBreakdown(leads).map((row) => ({ key: row.status, label: LEAD_STATUS_LABEL[row.status], value: row.count }))} />
+    </ChartCard>
+  );
+
   return (
-    <main className="flex flex-col gap-7">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-brand-700">Terrain</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Conducteurs démarchés</h1>
-          <p className="mt-1 text-sm text-muted">Suivez les inscriptions et l’avancement jusqu’au premier trajet.</p>
+    <main className="flex flex-col gap-6 lg:gap-8">
+      <FieldPageHeader
+        title="Suivi des conducteurs"
+        description="Suivez les inscriptions et l’avancement jusqu’au premier trajet."
+        action={canCreate && <Button onClick={openForm} className="max-lg:hidden"><Plus size={18} aria-hidden />Ajouter un conducteur</Button>}
+      />
+
+      <div className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-surface p-1 lg:hidden" role="tablist" aria-label="Affichage">
+        {([['leads', `Conducteurs (${leads.length})`], ['stats', 'Statistiques']] as const).map(([value, label]) => (
+          <button key={value} type="button" role="tab" aria-selected={view === value} onClick={() => setView(value)}
+            className={clsx('min-h-11 rounded-xl text-sm font-semibold transition-colors', view === value ? 'bg-brand-700 text-white' : 'text-muted')}>{label}</button>
+        ))}
+      </div>
+
+      <div className={clsx('flex flex-col gap-6 lg:gap-8', view !== 'stats' && 'max-lg:hidden')}>
+        {data && <MyPerformance organizationId={organizationId} capabilities={capabilities} leads={leads} target={data.target} />}
+        <div className="lg:hidden">{statusChart}</div>
+      </div>
+
+      <section aria-labelledby="leads-title" className={clsx('flex flex-col gap-4', canCreate && 'max-lg:pb-16', view !== 'leads' && 'max-lg:hidden')}>
+        <div className="max-lg:sr-only">
+          <h2 id="leads-title" className="text-lg font-semibold">Conducteurs démarchés</h2>
+          <p className="text-sm text-muted">{teamView ? 'Dossiers de l’équipe' : 'Vos dossiers'} · {leads.length} conducteur{leads.length > 1 ? 's' : ''}</p>
         </div>
-        {canCreate && <Button onClick={() => setShowForm((value) => !value)}>{showForm ? 'Fermer' : 'Ajouter un conducteur'}</Button>}
-      </header>
+        <div className="max-lg:hidden">{statusChart}</div>
 
-      {showForm && canCreate && (
-        <section className="rounded-xl border border-line bg-surface p-5">
-          <h2 className="text-lg font-semibold">Nouveau conducteur démarché</h2>
-          <p className="mt-1 text-sm text-muted">Le conducteur reste rattaché à votre compte terrain.</p>
-          {saveError && <Alert>{errorCode(saveError) === 'CONFLICT' ? 'Ce conducteur figure déjà dans cet espace.' : t('errors.generic')}</Alert>}
-          <form onSubmit={submit} className="mt-5 grid gap-4 sm:grid-cols-2">
-            <TextField label="Prénom" name="firstName" minLength={2} maxLength={80} required />
-            <TextField label="Nom" name="lastName" minLength={2} maxLength={80} required />
-            <TextField label="Téléphone" hint="0812345678 ou +243812345678" name="phone" type="tel" inputMode="tel" pattern="\+?[0-9]{9,15}" required />
-            <TextField label="Ville" name="city" minLength={2} maxLength={100} required />
-            <div className="sm:col-span-2"><Button type="submit" disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer'}</Button></div>
-          </form>
-        </section>
-      )}
+        {added && <p role="status" className="rounded-xl bg-lime-100 px-4 py-3 text-sm font-medium text-lime-900">{added} a été ajouté à vos conducteurs.</p>}
 
-      <section aria-label="Objectif du mois" className="grid gap-5 border-b border-line pb-6 sm:grid-cols-[1fr_auto] sm:items-end">
-        <div>
-          <p className="text-sm text-muted">Objectif du mois {target?.period ?? ''}</p>
-          <p className="mt-1 text-4xl font-semibold tabular-nums">{target ? `${target.achieved} / ${target.goal}` : 'À définir'}</p>
-          <p className="mt-1 text-sm text-muted">Conducteurs ayant effectué leur premier trajet</p>
-        </div>
-        {target && <div className="h-2 w-full overflow-hidden rounded-full bg-line sm:w-48" role="progressbar" aria-label="Progression de l’objectif" aria-valuenow={target.achieved} aria-valuemin={0} aria-valuemax={target.goal}><div className="h-full rounded-full bg-brand-700" style={{ width: `${Math.min(100, target.goal ? target.achieved / target.goal * 100 : 0)}%` }} /></div>}
-      </section>
-
-      <section>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-lg font-semibold">Suivi des conducteurs</h2><p className="text-sm text-muted">{capabilities.permissions.includes('recruits.read_team') ? 'Dossiers de l’équipe' : 'Vos dossiers'} · {leads.length} conducteur{leads.length > 1 ? 's' : ''}</p></div>
-          <div className="flex gap-1 rounded-lg bg-surface p-1 text-sm" role="group" aria-label="Filtrer les conducteurs">
-            {([['all', 'Tous'], ['progress', 'En cours'], ['done', 'Terminés']] as const).map(([value, label]) => <button key={value} type="button" onClick={() => setFilter(value)} aria-pressed={filter === value} className={`rounded-md px-3 py-1.5 ${filter === value ? 'bg-brand-700 font-medium text-white' : 'text-muted hover:bg-brand-50'}`}>{label}</button>)}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <label className="relative block lg:w-80">
+            <span className="sr-only">Rechercher un conducteur</span>
+            <Search size={18} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} enterKeyHint="search" autoComplete="off"
+              placeholder="Nom, téléphone ou ville" className="min-h-12 w-full rounded-xl border border-line bg-surface pl-10 pr-3 text-base outline-none focus:border-accent-600" />
+          </label>
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:px-0 lg:pb-0" role="group" aria-label="Filtrer les conducteurs">
+            {([['all', 'Tous'], ['progress', 'En cours'], ['done', 'Terminés']] as const).map(([value, label]) => {
+              const active = !status && filter === value;
+              return (
+                <button key={value} type="button" onClick={() => { setFilter(value); setStatus(null); }} aria-pressed={active}
+                  className={clsx('flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium', active ? 'border-brand-700 bg-brand-700 text-white' : 'border-line bg-surface text-ink')}>
+                  {label}<span className={clsx('tabular-nums', active ? 'text-white/80' : 'text-muted')}>{counts[value]}</span>
+                </button>
+              );
+            })}
+            {status && (
+              <button type="button" onClick={() => setStatus(null)} className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-4 text-sm font-medium text-brand-800">
+                {LEAD_STATUS_LABEL[status]}<X size={15} aria-hidden /><span className="sr-only">(retirer le filtre)</span>
+              </button>
+            )}
           </div>
         </div>
-        {isLoading && <p className="mt-5 text-sm text-muted">Chargement…</p>}
-        {error && <div className="mt-5 flex items-center gap-3"><Alert>Impossible de charger les conducteurs.</Alert><Button variant="secondary" onClick={() => refetch()}>Réessayer</Button></div>}
-        {data && visible.length === 0 && <p className="mt-5 border-t border-line py-8 text-sm text-muted">{leads.length ? 'Aucun conducteur dans ce filtre.' : 'Aucun conducteur démarché pour le moment.'}</p>}
-        {data && visible.length > 0 && <ul className="mt-4 divide-y divide-line border-y border-line">{visible.map((lead) => <li key={lead.id} className="grid gap-2 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center">
-          <div className="min-w-0"><p className="font-medium">{lead.firstName} {lead.lastName}</p><p className="text-sm text-muted">{lead.city} · {lead.phone}</p></div>
-          <p className="text-sm font-medium text-brand-800">{STATUS[lead.status]}</p>
-          <Link href={`/o/${organizationId}/assistance`} className={buttonClass('ghost', 'justify-self-start px-2')}>Signaler un problème</Link>
-        </li>)}</ul>}
+
+        {isLoading && <p className="text-sm text-muted">Chargement…</p>}
+        {error && <div className="flex flex-wrap items-center gap-3"><Alert>Impossible de charger les conducteurs.</Alert><Button variant="secondary" onClick={() => refetch()}>Réessayer</Button></div>}
+        {data && visible.length === 0 && (
+          <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line px-4 py-10 text-center">
+            <p className="text-sm text-muted">{!leads.length ? 'Aucun conducteur démarché pour le moment.' : query ? `Aucun conducteur ne correspond à « ${query} ».` : 'Aucun conducteur dans ce filtre.'}</p>
+            {!leads.length && canCreate && <Button onClick={openForm}><Plus size={18} aria-hidden />Ajouter mon premier conducteur</Button>}
+          </div>
+        )}
+        {data && visible.length > 0 && (
+          <ul className="grid gap-3 xl:grid-cols-2">
+            {visible.map((lead) => (
+              <li key={lead.id} className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 shadow-[0_1px_2px_rgb(31_26_23/0.04)]">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{lead.firstName} {lead.lastName}</p>
+                    <p className="text-sm text-muted">{lead.phone}</p>
+                    <p className="text-xs text-muted">{lead.city} · démarché le {new Date(lead.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</p>
+                  </div>
+                  <span className={clsx('shrink-0 rounded-full px-2.5 py-1 text-xs font-medium', statusTone(lead.status))}>{LEAD_STATUS_LABEL[lead.status]}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <a href={`tel:${lead.phone}`} className={buttonClass('secondary', 'min-h-11 px-3')} aria-label={`Appeler ${lead.firstName} ${lead.lastName} au ${lead.phone}`}>
+                    <Phone size={16} aria-hidden />Appeler
+                  </a>
+                  <Link href={`/o/${organizationId}/assistance?conducteur=${encodeURIComponent(lead.id)}`} className={buttonClass('ghost', 'min-h-11 px-3')}>
+                    <CircleAlert size={16} aria-hidden />Signaler
+                  </Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
+
+      {canCreate && !showForm && (
+        <button type="button" onClick={openForm}
+          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-20 flex h-14 items-center gap-2 rounded-full bg-brand-700 pl-4 pr-5 font-semibold text-white shadow-xl shadow-brand-900/30 active:scale-95 lg:hidden">
+          <Plus size={22} aria-hidden />Ajouter
+        </button>
+      )}
+
+      <Sheet open={showForm} onClose={() => setShowForm(false)} busy={saving} title="Nouveau conducteur" description="Il reste rattaché à votre compte terrain.">
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          {saveError && <Alert>{errorCode(saveError) === 'CONFLICT' ? 'Ce conducteur figure déjà dans cet espace.' : errorCode(saveError) === 'VALIDATION_FAILED' ? 'Vérifiez le nom et le numéro de téléphone.' : t('errors.generic')}</Alert>}
+          <div className="grid grid-cols-2 gap-3">
+            <TextField label="Prénom" name="firstName" minLength={2} maxLength={80} required autoComplete="off" autoCapitalize="words" enterKeyHint="next" />
+            <TextField label="Nom" name="lastName" minLength={2} maxLength={80} required autoComplete="off" autoCapitalize="words" enterKeyHint="next" />
+          </div>
+          <TextField label="Téléphone" hint="0812345678 ou +243812345678" name="phone" type="tel" inputMode="tel" autoComplete="off" pattern="\+?[0-9 ]{9,18}" required enterKeyHint="next" />
+          <TextField label="Ville" name="city" minLength={2} maxLength={100} required defaultValue="Kinshasa" autoCapitalize="words" enterKeyHint="done" />
+          <Button type="submit" disabled={saving} className="w-full">{saving ? 'Enregistrement…' : 'Enregistrer le conducteur'}</Button>
+        </form>
+      </Sheet>
     </main>
   );
 }

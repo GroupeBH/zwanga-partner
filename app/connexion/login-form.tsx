@@ -40,7 +40,7 @@ export function LoginForm() {
     setTouched(true);
     if (!isAuthPhoneValid(phone) || !isPinValid(pin)) return;
     const result = await login({ phone: phone.trim(), pin });
-    if ('data' in result) router.replace(next);
+    if ('data' in result && result.data) router.replace(next === '/organisations' ? result.data.nextPath : next);
     else setPin('');
   }
 

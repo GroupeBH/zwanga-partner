@@ -8,6 +8,10 @@ import type {
   CreateFieldLeadInput,
   CreateFieldTicketInput,
   FieldOverview,
+  FieldTeam,
+  FieldEarnings,
+  FieldDailyReport,
+  SaveFieldDailyReportInput,
   FieldTicket,
   FieldMember,
   MyOrganization,
@@ -25,12 +29,13 @@ const rawBaseQuery = fetchBaseQuery({
   },
 });
 
-const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (args, api, extra) => {
-  const result = await rawBaseQuery(args, api, extra);
+const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (args, context, extra) => {
+  const result = await rawBaseQuery(args, context, extra);
   const url = typeof args === 'string' ? args : args.url;
-  // Session perdue ailleurs que sur l'écran de connexion : retour à la connexion.
-  if (result.error?.status === 401 && !url.startsWith('auth/') && typeof window !== 'undefined') {
-    window.location.assign('/connexion?expiree=1');
+  // Une API peut répondre 401 pendant que la page est ouverte. Revalider la session dans
+  // le layout, qui décidera de la navigation, évite plusieurs rechargements concurrents.
+  if (result.error?.status === 401 && !url.startsWith('auth/')) {
+    context.dispatch(api.util.invalidateTags(['Session']));
   }
   return result;
 };
@@ -54,10 +59,10 @@ export function errorCode(error: unknown): ApiErrorCode | 'NETWORK' | null {
 export const api = createApi({
   reducerPath: 'api',
   baseQuery,
-  tagTypes: ['Session', 'Organizations', 'Capabilities', 'Field', 'Tickets'],
+  tagTypes: ['Session', 'Organizations', 'Capabilities', 'Field', 'Tickets', 'FieldReports', 'FieldEarnings'],
   endpoints: (builder) => ({
     session: builder.query<SessionInfo, void>({ query: () => 'auth/session', providesTags: ['Session'] }),
-    login: builder.mutation<{ ok: true }, { phone: string; pin: string }>({
+    login: builder.mutation<{ ok: true; nextPath: string }, { phone: string; pin: string }>({
       query: (body) => ({ url: 'auth/login', method: 'POST', body }),
       invalidatesTags: ['Session', 'Organizations', 'Capabilities'],
     }),
@@ -92,6 +97,22 @@ export const api = createApi({
     fieldOverview: builder.query<FieldOverview, string>({
       query: (id) => `backend/partners/organizations/${encodeURIComponent(id)}/field/overview`,
       providesTags: (_result, _error, id) => [{ type: 'Field', id }],
+    }),
+    fieldTeam: builder.query<FieldTeam, string>({
+      query: (id) => `backend/partners/organizations/${encodeURIComponent(id)}/field/team`,
+      providesTags: (_result, _error, id) => [{ type: 'Field', id }],
+    }),
+    fieldEarnings: builder.query<FieldEarnings, string>({
+      query: (id) => `backend/partners/organizations/${encodeURIComponent(id)}/field/earnings`,
+      providesTags: (_result, _error, id) => [{ type: 'FieldEarnings', id }],
+    }),
+    fieldReports: builder.query<{ items: FieldDailyReport[] }, string>({
+      query: (id) => `backend/partners/organizations/${encodeURIComponent(id)}/field/reports`,
+      providesTags: (_result, _error, id) => [{ type: 'FieldReports', id }],
+    }),
+    saveFieldReport: builder.mutation<FieldDailyReport, SaveFieldDailyReportInput>({
+      query: ({ organizationId, ...body }) => ({ url: `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/reports`, method: 'POST', body }),
+      invalidatesTags: (_result, _error, input) => [{ type: 'FieldReports', id: input.organizationId }],
     }),
     createFieldLead: builder.mutation<FieldOverview['leads'][number], CreateFieldLeadInput>({
       query: ({ organizationId, ...body }) => ({
@@ -132,6 +153,10 @@ export const {
   useCapabilitiesQuery,
   useMockActivateOrganizationMutation,
   useFieldOverviewQuery,
+  useFieldTeamQuery,
+  useFieldEarningsQuery,
+  useFieldReportsQuery,
+  useSaveFieldReportMutation,
   useCreateFieldLeadMutation,
   useFieldTicketsQuery,
   useCreateFieldTicketMutation,

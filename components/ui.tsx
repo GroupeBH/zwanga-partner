@@ -7,8 +7,8 @@ type Variant = 'primary' | 'secondary' | 'ghost';
 /** Aussi pour un <Link> stylé en bouton : jamais de bouton imbriqué dans un lien. */
 export function buttonClass(variant: Variant = 'primary', className?: string): string {
   return clsx(
-    'inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60',
-    variant === 'primary' && 'bg-brand-700 text-white hover:bg-brand-800',
+    'inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+    variant === 'primary' && 'bg-brand-700 text-white shadow-sm shadow-brand-700/20 hover:bg-brand-800',
     variant === 'secondary' && 'border border-line bg-surface text-ink hover:bg-brand-50',
     variant === 'ghost' && 'text-brand-700 hover:bg-brand-50',
     className,
@@ -43,7 +43,7 @@ export function TextField({
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
         className={clsx(
-          'min-h-11 rounded-lg border bg-surface px-3 text-base outline-none focus:border-accent-600',
+          'min-h-12 rounded-xl border bg-surface px-3 text-base outline-none focus:border-accent-600',
           error ? 'border-danger' : 'border-line',
         )}
       />
@@ -62,7 +62,7 @@ export function TextField({
 }
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={clsx('rounded-xl border border-line bg-surface p-4', className)}>{children}</section>;
+  return <section className={clsx('rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgb(31_26_23/0.04)]', className)}>{children}</section>;
 }
 
 export function Alert({ tone = 'danger', children }: { tone?: 'danger' | 'warning' | 'info'; children: ReactNode }) {
@@ -104,3 +104,34 @@ export function Spinner({ label }: { label: string }) {
     </div>
   );
 }
+
+/** En-tête de page commun à tous les espaces : titre, phrase d'aide, actions à droite. */
+export function PageHeader({ eyebrow, title, description, action }: { eyebrow?: string; title: ReactNode; description?: ReactNode; action?: ReactNode }) {
+  return (
+    <header className="flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        {eyebrow && <p className="text-sm font-medium text-brand-700 max-sm:hidden">{eyebrow}</p>}
+        <h1 className="mt-0.5 text-2xl font-semibold tracking-tight sm:text-[1.75rem]">{title}</h1>
+        {description && <p className="mt-1 max-w-2xl text-sm text-muted max-sm:line-clamp-2">{description}</p>}
+      </div>
+      {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
+    </header>
+  );
+}
+
+export function initials(name: string | null | undefined): string {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts.at(-1)![0] : '')).toUpperCase() || '?';
+}
+
+export function Avatar({ name, size = 'md', className }: { name: string | null | undefined; size?: 'sm' | 'md' | 'lg'; className?: string }) {
+  return (
+    <span aria-hidden className={clsx(
+      'inline-flex shrink-0 items-center justify-center rounded-full bg-brand-100 font-semibold text-brand-800',
+      size === 'sm' && 'size-8 text-xs', size === 'md' && 'size-10 text-sm', size === 'lg' && 'size-12 text-base', className,
+    )}>{initials(name)}</span>
+  );
+}
+
+/** Champ natif (select, textarea…) au même gabarit que TextField : 48 px de haut, texte 16 px. */
+export const controlClass = 'min-h-12 w-full rounded-xl border border-line bg-surface px-3 text-base outline-none focus:border-accent-600';

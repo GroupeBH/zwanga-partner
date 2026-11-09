@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useT } from '@/components/providers';
-import { Alert, Button, Card, TextField } from '@/components/ui';
-import { errorCode, useCreateOrganizationMutation } from '@/lib/api/api';
+import { Alert, Button, Card, Spinner, TextField, PageHeader } from '@/components/ui';
+import { errorCode, useCreateOrganizationMutation, useMyOrganizationsQuery } from '@/lib/api/api';
+import { fieldLandingPath, isFieldOnlyAccount } from '@/lib/field-routing';
 import {
   MVP_PARTNER_TYPES,
   ORGANIZATION_LEGAL_TYPES,
@@ -22,6 +23,20 @@ export default function NewOrganisationPage() {
   const [legalType, setLegalType] = useState<OrganizationLegalType>('INDIVIDUAL');
   const [partnerTypes, setPartnerTypes] = useState<PartnerType[]>([]);
   const [touched, setTouched] = useState(false);
+  const { data: organizations, isLoading: checkingMembership, isError: membershipError, refetch: reloadMembership } = useMyOrganizationsQuery();
+  const fieldOnly = isFieldOnlyAccount(organizations?.items ?? []);
+  const fieldPath = fieldOnly ? fieldLandingPath(organizations?.items ?? []) : null;
+  const redirectingTo = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!fieldPath) {
+      redirectingTo.current = null;
+      return;
+    }
+    if (redirectingTo.current === fieldPath) return;
+    redirectingTo.current = fieldPath;
+    router.replace(fieldPath);
+  }, [fieldPath, router]);
 
   const nameError = touched && displayName.trim().length < 2 ? t('errors.validation') : null;
   const typesError = touched && partnerTypes.length === 0 ? t('create.partnerTypesHint') : null;
@@ -29,6 +44,7 @@ export default function NewOrganisationPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (fieldOnly || checkingMembership) return;
     setTouched(true);
     if (displayName.trim().length < 2 || partnerTypes.length === 0) return;
     const result = await create({
@@ -40,15 +56,16 @@ export default function NewOrganisationPage() {
     if ('data' in result && result.data) router.replace(`/o/${result.data.id}`);
   }
 
+  if (checkingMembership || fieldPath) return <Spinner label={t('common.loading')} />;
+  if (membershipError || !organizations) return <div className="flex flex-col gap-3"><Alert>Impossible de vérifier vos affectations.</Alert><Button variant="secondary" onClick={() => reloadMembership()}>Réessayer</Button></div>;
+  if (fieldOnly) return <div className="flex flex-col gap-3"><Alert>Votre compte est affecté à une équipe terrain. La création d’un espace entreprise ou communauté est réservée aux partenaires concernés.</Alert><Link href="/organisations" className="text-sm text-brand-700">Voir mes équipes</Link></div>;
+
   return (
     <main className="mx-auto flex max-w-xl flex-col gap-4">
       <Link href="/organisations" className="text-sm text-brand-700">
         ← {t('common.back')}
       </Link>
-      <div>
-        <h1 className="text-xl font-semibold">{t('create.title')}</h1>
-        <p className="mt-1 text-sm text-muted">{t('create.intro')}</p>
-      </div>
+      <PageHeader title={t('create.title')} description={t('create.intro')} />
 
       {code && <Alert>{t(code === 'VALIDATION_FAILED' ? 'errors.validation' : 'errors.generic')}</Alert>}
 

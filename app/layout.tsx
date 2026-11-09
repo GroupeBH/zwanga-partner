@@ -18,6 +18,8 @@ export const viewport: Viewport = {
   themeColor: '#f34b02',
   width: 'device-width',
   initialScale: 1,
+  // Contenu sous l'encoche et la barre d'accueil des téléphones : les marges utilisent env(safe-area-inset-*).
+  viewportFit: 'cover',
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

@@ -1,57 +1,113 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import { Alert, Button, TextField } from '@/components/ui';
+import clsx from 'clsx';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Plus } from 'lucide-react';
+import { Alert, Button, PageHeader, TextField, controlClass } from '@/components/ui';
+import { Sheet } from '@/components/sheet';
 import { errorCode, useCreateFieldTicketMutation, useFieldOverviewQuery, useFieldTicketsQuery } from '@/lib/api/api';
 import type { Capabilities, FieldTicket } from '@/lib/api/types';
 
 const STATUS: Record<FieldTicket['status'], string> = { OPEN: 'Ouvert', IN_PROGRESS: 'En cours', WAITING_USER: 'Réponse attendue', RESOLVED: 'Résolu', CLOSED: 'Fermé' };
+const CATEGORIES: [FieldTicket['category'], string][] = [['DRIVER', 'Conducteur'], ['TECHNICAL', 'Technique'], ['SAFETY', 'Sécurité'], ['OTHER', 'Autre']];
 
 export function FieldSupport({ organizationId, capabilities }: { organizationId: string; capabilities: Capabilities }) {
   const [showForm, setShowForm] = useState(false);
-  const [create, { isLoading: saving, error: saveError }] = useCreateFieldTicketMutation();
+  const [category, setCategory] = useState<FieldTicket['category']>('OTHER');
+  const [leadId, setLeadId] = useState('');
+  const [sent, setSent] = useState(false);
+  const [create, { isLoading: saving, error: saveError, reset }] = useCreateFieldTicketMutation();
   const { data, error, isLoading, refetch } = useFieldTicketsQuery(organizationId);
   const { data: field } = useFieldOverviewQuery(organizationId, { skip: !capabilities.permissions.includes('recruits.read_own') });
   const canCreate = capabilities.permissions.includes('support.tickets') && capabilities.organizationStatus === 'ACTIVE';
+  const leads = field?.leads ?? [];
+
+  // « Signaler » depuis la fiche d'un conducteur : le formulaire s'ouvre avec ce conducteur.
+  useEffect(() => {
+    const fromLead = new URLSearchParams(window.location.search).get('conducteur');
+    if (!fromLead || !canCreate) return;
+    setLeadId(fromLead);
+    setCategory('DRIVER');
+    setShowForm(true);
+    window.history.replaceState(null, '', window.location.pathname);
+  }, [canCreate]);
+
+  function open() {
+    reset();
+    setSent(false);
+    setShowForm(true);
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const fields = new FormData(form);
-    const leadId = String(fields.get('leadId') ?? '');
     const result = await create({
       organizationId,
       subject: String(fields.get('subject') ?? '').trim(),
       message: String(fields.get('message') ?? '').trim(),
-      category: String(fields.get('category') ?? 'OTHER') as FieldTicket['category'],
+      category,
       ...(leadId ? { leadId } : {}),
     });
-    if ('data' in result) { form.reset(); setShowForm(false); }
+    if ('data' in result) {
+      form.reset();
+      setLeadId('');
+      setCategory('OTHER');
+      setShowForm(false);
+      setSent(true);
+    }
   }
 
   return <main className="flex flex-col gap-6">
-    <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5">
-      <div><p className="text-xs font-semibold uppercase tracking-widest text-brand-700">Assistance</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">Tickets terrain</h1><p className="mt-1 text-sm text-muted">Signalez un problème et suivez sa prise en charge.</p></div>
-      {canCreate && <Button onClick={() => setShowForm((value) => !value)}>{showForm ? 'Fermer' : 'Créer un ticket'}</Button>}
-    </header>
+    <PageHeader eyebrow="Aide" title="Assistance" description="Signalez un problème et suivez sa prise en charge."
+      action={canCreate && <Button onClick={open}><Plus size={18} aria-hidden />Signaler un problème</Button>} />
 
-    {showForm && canCreate && <section className="rounded-xl border border-line bg-surface p-5">
-      <h2 className="text-lg font-semibold">Nouveau signalement</h2>
-      {saveError && <div className="mt-3"><Alert>{errorCode(saveError) === 'VALIDATION_FAILED' ? 'Vérifiez le sujet et la description.' : 'Impossible de créer ce ticket.'}</Alert></div>}
-      <form onSubmit={submit} className="mt-5 flex flex-col gap-4">
-        <TextField label="Sujet" name="subject" minLength={5} maxLength={120} required />
-        <div className="flex flex-col gap-1"><label htmlFor="field-ticket-category" className="text-sm font-medium">Catégorie</label><select id="field-ticket-category" name="category" className="min-h-11 rounded-lg border border-line bg-surface px-3"><option value="DRIVER">Conducteur</option><option value="TECHNICAL">Technique</option><option value="SAFETY">Sécurité</option><option value="OTHER">Autre</option></select></div>
-        {!!field?.leads.length && <div className="flex flex-col gap-1"><label htmlFor="field-ticket-lead" className="text-sm font-medium">Conducteur concerné (facultatif)</label><select id="field-ticket-lead" name="leadId" className="min-h-11 rounded-lg border border-line bg-surface px-3"><option value="">Aucun</option>{field.leads.map((lead) => <option key={lead.id} value={lead.id}>{lead.firstName} {lead.lastName}</option>)}</select></div>}
-        <div className="flex flex-col gap-1"><label htmlFor="field-ticket-message" className="text-sm font-medium">Description</label><textarea id="field-ticket-message" name="message" minLength={10} maxLength={5000} rows={5} required className="rounded-lg border border-line bg-surface px-3 py-2 text-base" placeholder="Décrivez le problème et les actions déjà tentées." /></div>
-        <div><Button type="submit" disabled={saving}>{saving ? 'Envoi…' : 'Envoyer le ticket'}</Button></div>
+    {sent && <p role="status" className="rounded-xl bg-lime-100 px-4 py-3 text-sm font-medium text-lime-900">Signalement envoyé. L’équipe Zwanga vous répondra ici.</p>}
+
+    <Sheet open={showForm} onClose={() => setShowForm(false)} busy={saving} title="Nouveau signalement" description="Décrivez le problème : l’équipe Zwanga le prendra en charge.">
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        {saveError && <Alert>{errorCode(saveError) === 'VALIDATION_FAILED' ? 'Vérifiez le sujet (5 caractères min.) et la description (10 min.).' : 'Impossible de créer ce ticket. Vérifiez votre connexion.'}</Alert>}
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium">Catégorie</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {CATEGORIES.map(([value, label]) => (
+              <label key={value} className={clsx('flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-3 text-sm font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent-600', category === value ? 'border-brand-700 bg-brand-700 text-white' : 'border-line bg-surface')}>
+                <input type="radio" name="category" value={value} checked={category === value} onChange={() => setCategory(value)} className="sr-only" />{label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {leads.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <label htmlFor="field-ticket-lead" className="text-sm font-medium">Conducteur concerné <span className="font-normal text-muted">(facultatif)</span></label>
+            <select id="field-ticket-lead" value={leadId} onChange={(event) => setLeadId(event.target.value)} className={controlClass}>
+              <option value="">Aucun</option>
+              {leads.map((lead) => <option key={lead.id} value={lead.id}>{lead.firstName} {lead.lastName} · {lead.phone}</option>)}
+            </select>
+          </div>
+        )}
+        <TextField label="Sujet" name="subject" minLength={5} maxLength={120} required enterKeyHint="next" />
+        <label className="flex flex-col gap-1 text-sm font-medium">Description
+          <textarea name="message" minLength={10} maxLength={5000} rows={5} required className="rounded-xl border border-line bg-surface px-3 py-2 text-base font-normal outline-none focus:border-accent-600" placeholder="Décrivez le problème et les actions déjà tentées." />
+        </label>
+        <Button type="submit" disabled={saving} className="w-full">{saving ? 'Envoi…' : 'Envoyer le signalement'}</Button>
       </form>
-    </section>}
+    </Sheet>
 
     <section><h2 className="text-lg font-semibold">Mes signalements</h2>
       {isLoading && <p className="mt-4 text-sm text-muted">Chargement…</p>}
-      {error && <div className="mt-4 flex items-center gap-3"><Alert>Impossible de charger les tickets.</Alert><Button variant="secondary" onClick={() => refetch()}>Réessayer</Button></div>}
-      {data?.items.length === 0 && <p className="mt-4 border-t border-line py-8 text-sm text-muted">Aucun ticket pour le moment.</p>}
-      {!!data?.items.length && <ul className="mt-4 divide-y divide-line border-y border-line">{data.items.map((ticket) => <li key={ticket.id} className="grid gap-2 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start"><div><p className="font-medium">{ticket.subject}</p><p className="mt-1 line-clamp-2 text-sm text-muted">{ticket.message}</p><p className="mt-2 text-xs text-muted">{new Date(ticket.createdAt).toLocaleDateString('fr-CD')}</p></div><span className="w-fit rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-800">{STATUS[ticket.status]}</span></li>)}</ul>}
+      {error && <div className="mt-4 flex flex-wrap items-center gap-3"><Alert>Impossible de charger les tickets.</Alert><Button variant="secondary" onClick={() => refetch()}>Réessayer</Button></div>}
+      {data?.items.length === 0 && <p className="mt-4 rounded-2xl border border-dashed border-line py-8 text-center text-sm text-muted">Aucun ticket pour le moment.</p>}
+      {!!data?.items.length && <ul className="mt-4 grid gap-3 lg:grid-cols-2">{data.items.map((ticket) => (
+        <li key={ticket.id} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4 shadow-[0_1px_2px_rgb(31_26_23/0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="font-semibold">{ticket.subject}</p>
+            <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-800">{STATUS[ticket.status]}</span>
+          </div>
+          <p className="line-clamp-3 text-sm text-muted">{ticket.message}</p>
+          <p className="text-xs text-muted">{new Date(ticket.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</p>
+        </li>
+      ))}</ul>}
     </section>
   </main>;
 }

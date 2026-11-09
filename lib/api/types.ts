@@ -61,7 +61,59 @@ export interface FieldLead {
 
 export interface FieldOverview {
   readonly target: { readonly period: string; readonly goal: number; readonly achieved: number } | null;
+  readonly zones: string[];
   readonly leads: FieldLead[];
+}
+
+export interface FieldTeam {
+  readonly organization: { readonly id: string; readonly displayName: string; readonly status: OrganizationStatus };
+  readonly myRole: OrgRole;
+  readonly members: { readonly userId: string; readonly name: string; readonly role: OrgRole; readonly zones: string[] }[];
+  readonly performance: {
+    readonly period: string;
+    readonly agents: number;
+    readonly contacted: number;
+    readonly registered: number;
+    readonly kycApproved: number;
+    readonly readyToDrive: number;
+    readonly firstTrips: number;
+    readonly targetGoal: number | null;
+    readonly targetsDefined: number;
+  };
+}
+
+export interface FieldEarnings {
+  readonly referralCount: number;
+  readonly rewardCount: number;
+  readonly balances: {
+    readonly pendingTokens: number;
+    readonly availableTokens: number;
+    readonly withdrawnTokens: number;
+    readonly availableAmount: number;
+    readonly payoutCurrency: string;
+    readonly currency: string;
+  };
+}
+
+export interface FieldDailyReport {
+  readonly id: string;
+  readonly organizationId: string;
+  readonly agentId: string;
+  readonly reportDate: string;
+  readonly contactsCount: number;
+  readonly zone: string | null;
+  readonly summary: string;
+  readonly obstacles: string | null;
+  readonly updatedAt: string;
+}
+
+export interface SaveFieldDailyReportInput {
+  readonly organizationId: string;
+  readonly reportDate: string;
+  readonly contactsCount: number;
+  readonly zone?: string;
+  readonly summary: string;
+  readonly obstacles?: string;
 }
 
 export interface CreateFieldLeadInput {

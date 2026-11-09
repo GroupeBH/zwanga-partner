@@ -41,3 +41,15 @@ npm run typecheck
 npm test
 npm run build
 ```
+
+## Déploiement GitLab → Vercel
+
+La pipeline [`.gitlab-ci.yml`](.gitlab-ci.yml) vérifie chaque branche et merge request (types, tests, build). Après un push sur la branche par défaut **protégée** (`master` actuellement), elle construit l'application avec Vercel CLI et déploie le résultat en production. Un échec des vérifications bloque le déploiement. Les déploiements automatiques de l'intégration Git Vercel sont désactivés dans [`vercel.json`](vercel.json) pour éviter deux déploiements du même commit.
+
+À configurer une seule fois :
+
+1. Créer le projet Vercel, avec le dépôt à la racine et Node.js 24, puis le lier localement avec `npx vercel link`. Le fichier `.vercel/project.json` fournit `orgId` et `projectId` ; il reste ignoré par Git.
+2. Dans **GitLab → Settings → CI/CD → Variables**, ajouter `VERCEL_TOKEN`, `VERCEL_ORG_ID` et `VERCEL_PROJECT_ID` (type *Variable*, visibilité *Masked and hidden* si disponible, **Protected**, sans restriction de portée d'environnement). Créer le jeton dans Vercel avec la portée la plus limitée disponible pour ce projet ou cette équipe. Protéger aussi la branche par défaut dans GitLab.
+3. Dans **Vercel → Project → Settings → Environment Variables**, définir pour **Production** `ZWANGA_API_URL` sur l'URL HTTPS publique de `zwanga-backend` terminée par `/api/v1`, `PARTNERS_API_MOCK=false` et `PARTNERS_AUTH_MOCK=false`. L'API doit être joignable par les fonctions Vercel.
+
+La pipeline ne crée pas le projet Vercel et ne fait pas de déploiement de prévisualisation. Le déploiement de production démarre au prochain push sur la branche par défaut une fois les variables et la protection de branche configurées. L'URL du déploiement apparaît dans le journal du job `deploy_production`.

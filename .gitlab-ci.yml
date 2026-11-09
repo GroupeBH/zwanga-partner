@@ -1,0 +1,47 @@
+default:
+  image: node:24
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH'
+
+stages:
+  - verify
+  - deploy
+
+variables:
+  NPM_CONFIG_CACHE: "$CI_PROJECT_DIR/.npm"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+cache:
+  key:
+    files:
+      - package-lock.json
+  paths:
+    - .npm/
+
+verify:
+  stage: verify
+  script:
+    - npm ci --prefer-offline --no-audit --no-fund
+    - npm run typecheck
+    - npm test
+    - npm run build
+
+deploy_production:
+  stage: deploy
+  needs:
+    - verify
+  environment:
+    name: production
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+  script:
+    - 'for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do test -n "$(printenv "$name")" || { echo "Variable GitLab manquante : $name" >&2; exit 1; }; done'
+    - npm install --global vercel@latest
+    - vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+    - vercel build --prod --token="$VERCEL_TOKEN"
+    - vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN" --meta gitlabDeployment=1 --meta gitlabCommitRef="$CI_COMMIT_BRANCH"
