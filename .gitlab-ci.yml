@@ -49,5 +49,17 @@ deploy_production:
     - 'for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do test -n "$(printenv "$name")" || { echo "Variable GitLab manquante : $name. Si elle est marquée Protected, la branche master doit être protégée (Settings > Repository > Protected branches)." >&2; exit 1; }; done'
     - npm install --global vercel@latest
     - vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+    # Un Root Directory renseigné sur le projet Vercel (par exemple « public ») produit un
+    # déploiement « Ready » qui ne sert que des fichiers statiques et répond 404 partout ailleurs.
+    - |
+      node -e '
+        const s = require("./.vercel/project.json").settings ?? {};
+        console.log("Réglages du projet Vercel :", JSON.stringify({ framework: s.framework ?? null, rootDirectory: s.rootDirectory ?? null, outputDirectory: s.outputDirectory ?? null, buildCommand: s.buildCommand ?? null }));
+        if (s.rootDirectory && s.rootDirectory !== ".") {
+          console.error(`Root Directory du projet Vercel = "${s.rootDirectory}". Le laisser vide dans Vercel > Settings > Build and Deployment.`);
+          process.exit(1);
+        }
+      '
     - vercel build --prod --token="$VERCEL_TOKEN"
+    - 'test -d .vercel/output/functions || { echo "Le build Vercel ne contient aucune fonction Next.js : vérifier Framework Preset (Next.js), Root Directory (vide) et Output Directory (par défaut) dans Vercel." >&2; exit 1; }'
     - vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN" --meta gitlabDeployment=1 --meta gitlabCommitRef="$CI_COMMIT_BRANCH"
