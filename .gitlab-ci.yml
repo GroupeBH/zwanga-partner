@@ -3,7 +3,11 @@ default:
 
 workflow:
   rules:
+    # Un push sur master crée toujours une pipeline, même si une merge request
+    # est ouverte depuis master : c'est cette pipeline qui déploie.
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "master"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    # Autres branches : pas de pipeline en double quand une merge request est ouverte.
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
       when: never
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH'
@@ -37,10 +41,12 @@ deploy_production:
     - verify
   environment:
     name: production
+  resource_group: production
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+    # Ne dépend pas de la branche par défaut du projet GitLab : seul master déploie.
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "master"'
   script:
-    - 'for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do test -n "$(printenv "$name")" || { echo "Variable GitLab manquante : $name" >&2; exit 1; }; done'
+    - 'for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do test -n "$(printenv "$name")" || { echo "Variable GitLab manquante : $name. Si elle est marquée Protected, la branche master doit être protégée (Settings > Repository > Protected branches)." >&2; exit 1; }; done'
     - npm install --global vercel@latest
     - vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
     - vercel build --prod --token="$VERCEL_TOKEN"
