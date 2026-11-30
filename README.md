@@ -28,6 +28,12 @@ Sans `zwanga-backend` lancé en local, mettre `PARTNERS_AUTH_MOCK=true` et `PART
 - **Relais sécurisé** vers `zwanga-backend`, limité à `/partners/*`, avec simulation des endpoints du §14.
 - **Espaces partenaires** : liste, création des catégories non terrain et changement d'espace. Les équipes terrain sont créées dans `zwanga-admin`.
 - **Tableau de bord** : étapes d'onboarding numérotées (§3.1), lecture seule si l'espace est suspendu, cartes adaptées aux droits.
+- **Module Flotte** (§4), branché sur le registre réel de `zwanga-backend` (capacité `fleet.registry`) :
+  - **Accueil** : véhicules en service, disponibles, en attente d'accord ou en contrôle Zwanga ; actions à traiter ; versements des contrats en cours.
+  - **Véhicules** : ajout (contrôlé ensuite par Zwanga), fiche avec étapes, proposition de contrat à forfait fixe par jour, semaine ou mois, annulation, clôture, suspension des affectations.
+  - **Chauffeurs** : contrats en cours, invitations et contrats terminés ; pour chaque contrat, les versements déclarés par le conducteur, à confirmer ou refuser avec un motif.
+  - Les versements se font hors Zwanga : aucun prélèvement, partage de revenus ni retard calculé. Détails et changements backend demandés : `docs/integration-zwanga-backend.md`.
+  - Sans le registre côté serveur, les rubriques Flotte indiquent que le module n'est pas encore disponible ; aucune donnée Flotte n'est simulée.
 - **Menus construits à partir des capacités renvoyées par l'API** (§10.4) ; l'espace terrain permet de suivre les conducteurs, l'objectif mensuel, les membres et les tickets.
 - **PWA** : installable avec l'icône Zwanga, page hors ligne. Pages publiques autour de 220 Ko compressés (cible du §10.2 : moins de 300 Ko).
 - **i18n** : français complet ; lingala et swahili prêts à recevoir leur traduction.

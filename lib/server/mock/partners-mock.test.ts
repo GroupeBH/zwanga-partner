@@ -95,6 +95,10 @@ describe('partners API simulation', () => {
     expect(aliceLead.status).toBe(201);
     expect(bobLead.status).toBe(201);
     expect((call(bob, 'GET', `${base}/overview`).body as { leads: unknown[] }).leads).toHaveLength(1);
+    expect(call(bob, 'GET', `${base}/overview?view=summary`).body).toMatchObject({ leads: [], summary: { total: 1, mine: { stages: { contacted: 1 } } } });
+    expect(call(alice, 'GET', `${base}/leads?page=2&limit=1`).body).toMatchObject({ total: 2, page: 2, limit: 1 });
+    expect(call(bob, 'GET', `${base}/leads?search=Jean`).body).toMatchObject({ total: 0, items: [] });
+    expect(call(bob, 'GET', `${base}/leads?search=Paul`).body).toMatchObject({ total: 1 });
     expect(call(bob, 'POST', `${base}/tickets`, { subject: 'Panne application', message: 'Le conducteur ne peut pas continuer.', category: 'TECHNICAL', leadId: (aliceLead.body as { id: string }).id }).status).toBe(403);
     expect(call(bob, 'POST', `${base}/tickets`, { subject: 'Panne application', message: 'Le conducteur ne peut pas continuer.', category: 'TECHNICAL', leadId: (bobLead.body as { id: string }).id }).status).toBe(201);
     expect((call(bob, 'GET', `${base}/tickets`).body as { items: unknown[] }).items).toHaveLength(1);

@@ -1,12 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useState, type FormEvent } from 'react';
 import { useT } from '@/components/providers';
-import { Alert, Button, Card, Spinner, TextField, PageHeader } from '@/components/ui';
-import { errorCode, useCreateOrganizationMutation, useMyOrganizationsQuery } from '@/lib/api/api';
-import { fieldLandingPath, isFieldOnlyAccount } from '@/lib/field-routing';
+import { Alert, Button, Card, TextField, PageHeader } from '@/components/ui';
+import { errorCode, useCreateOrganizationMutation } from '@/lib/api/api';
 import {
   MVP_PARTNER_TYPES,
   ORGANIZATION_LEGAL_TYPES,
@@ -14,6 +13,10 @@ import {
   type PartnerType,
 } from '@/lib/domain/catalog';
 
+/** Les équipes terrain sont créées par Zwanga, jamais depuis ce formulaire. */
+const SELF_SERVE_TYPES = MVP_PARTNER_TYPES.filter((type) => type !== 'FIELD_MARKETING');
+
+/** Ouverte volontairement (« Devenir partenaire ») : un agent terrain peut aussi gérer une flotte ou une communauté. */
 export default function NewOrganisationPage() {
   const { t, td } = useT();
   const router = useRouter();
@@ -21,22 +24,12 @@ export default function NewOrganisationPage() {
   const [displayName, setDisplayName] = useState('');
   const [legalName, setLegalName] = useState('');
   const [legalType, setLegalType] = useState<OrganizationLegalType>('INDIVIDUAL');
-  const [partnerTypes, setPartnerTypes] = useState<PartnerType[]>([]);
+  // ?type=FLEET_OWNER depuis la page d'accueil : l'activité choisie arrive déjà cochée.
+  const requestedType = useSearchParams().get('type');
+  const [partnerTypes, setPartnerTypes] = useState<PartnerType[]>(() =>
+    SELF_SERVE_TYPES.some((type) => type === requestedType) ? [requestedType as PartnerType] : [],
+  );
   const [touched, setTouched] = useState(false);
-  const { data: organizations, isLoading: checkingMembership, isError: membershipError, refetch: reloadMembership } = useMyOrganizationsQuery();
-  const fieldOnly = isFieldOnlyAccount(organizations?.items ?? []);
-  const fieldPath = fieldOnly ? fieldLandingPath(organizations?.items ?? []) : null;
-  const redirectingTo = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!fieldPath) {
-      redirectingTo.current = null;
-      return;
-    }
-    if (redirectingTo.current === fieldPath) return;
-    redirectingTo.current = fieldPath;
-    router.replace(fieldPath);
-  }, [fieldPath, router]);
 
   const nameError = touched && displayName.trim().length < 2 ? t('errors.validation') : null;
   const typesError = touched && partnerTypes.length === 0 ? t('create.partnerTypesHint') : null;
@@ -44,7 +37,6 @@ export default function NewOrganisationPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (fieldOnly || checkingMembership) return;
     setTouched(true);
     if (displayName.trim().length < 2 || partnerTypes.length === 0) return;
     const result = await create({
@@ -55,10 +47,6 @@ export default function NewOrganisationPage() {
     });
     if ('data' in result && result.data) router.replace(`/o/${result.data.id}`);
   }
-
-  if (checkingMembership || fieldPath) return <Spinner label={t('common.loading')} />;
-  if (membershipError || !organizations) return <div className="flex flex-col gap-3"><Alert>Impossible de vérifier vos affectations.</Alert><Button variant="secondary" onClick={() => reloadMembership()}>Réessayer</Button></div>;
-  if (fieldOnly) return <div className="flex flex-col gap-3"><Alert>Votre compte est affecté à une équipe terrain. La création d’un espace entreprise ou communauté est réservée aux partenaires concernés.</Alert><Link href="/organisations" className="text-sm text-brand-700">Voir mes équipes</Link></div>;
 
   return (
     <main className="mx-auto flex max-w-xl flex-col gap-4">
@@ -119,7 +107,7 @@ export default function NewOrganisationPage() {
             <p id="types-hint" className={typesError ? 'text-xs font-medium text-danger' : 'text-xs text-muted'}>
               {t('create.partnerTypesHint')}
             </p>
-            {MVP_PARTNER_TYPES.filter((type) => type !== 'FIELD_MARKETING').map((type) => (
+            {SELF_SERVE_TYPES.map((type) => (
               <label
                 key={type}
                 className="flex cursor-pointer items-start gap-3 rounded-lg border border-line p-3 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50"

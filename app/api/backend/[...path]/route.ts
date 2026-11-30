@@ -41,7 +41,7 @@ async function handle(request: Request, context: Context): Promise<Response> {
       } catch {
         return apiError(400, 'VALIDATION_FAILED', 'JSON invalide');
       }
-      const result = handlePartnersMock(method, path.slice('partners'.length).replace(/^\//, ''), session.identity, body);
+      const result = handlePartnersMock(method, path.slice('partners'.length).replace(/^\//, '') + new URL(request.url).search, session.identity, body);
       response = NextResponse.json(result.body, { status: result.status });
     } else {
       const search = new URL(request.url).search;

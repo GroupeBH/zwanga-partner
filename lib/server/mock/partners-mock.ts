@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { funnel, leadsPerWeek, statusBreakdown, leadsPerAgent } from '@/lib/field-stats';
 import { z } from 'zod';
 import type {
   ApiErrorBody,
@@ -168,7 +169,9 @@ export function handlePartnersMock(
   body: unknown,
   store: MockStore = defaultStore(),
 ): MockResult {
-  const parts = path.split('/').filter(Boolean);
+  const [pathname, search = ''] = path.split('?');
+  const query = new URLSearchParams(search);
+  const parts = pathname.split('/').filter(Boolean);
   const userId = identity.userId;
   const membership = (orgId: string) => {
     const org = store.organizations.get(orgId);
@@ -234,10 +237,28 @@ export function handlePartnersMock(
       if (!access) return error(403, 'ACCESS_DENIED', 'Accès refusé');
       const visible = canSeeTeam ? leads : leads.filter((lead) => lead.agentId === userId);
       const period = new Date().toISOString().slice(0, 7);
+      const mine = visible.filter(lead => lead.agentId === userId);
+      const done = visible.filter(lead => lead.status === 'FIRST_TRIP').length;
       return { status: 200, body: {
         target: { period, goal: 10, achieved: visible.filter((lead) => lead.status === 'FIRST_TRIP' && lead.updatedAt.startsWith(period)).length },
-        leads: visible.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        zones: [],
+        leads: query.get('view') === 'summary' ? [] : visible.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        summary: { total: visible.length, counts: { all: visible.length, done, progress: visible.length - done },
+          byStatus: statusBreakdown(visible), byAgent: leadsPerAgent(visible, []), mine: { stages: funnel(mine), weeks: leadsPerWeek(mine, new Date()) } },
       } };
+    }
+    if (method === 'GET' && parts[3] === 'leads' && parts.length === 4) {
+      if (!fieldAccess(orgId, 'recruits.read_own')) return error(403, 'ACCESS_DENIED', 'Accès refusé');
+      const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const terms = normalize(query.get('search') ?? '').split(/\s+/).filter(Boolean);
+      const visible = leads.filter(lead => (canSeeTeam || lead.agentId === userId)
+        && (!query.get('id') || lead.id === query.get('id'))
+        && (query.get('status') ? lead.status === query.get('status') : query.get('filter') === 'done' ? lead.status === 'FIRST_TRIP' : query.get('filter') !== 'progress' || lead.status !== 'FIRST_TRIP')
+        && terms.every(term => normalize(`${lead.firstName} ${lead.lastName} ${lead.city}`).includes(term)
+          || (Boolean(term.replace(/\D/g, '')) && lead.phone.replace(/\D/g, '').includes(term.replace(/\D/g, '').replace(/^0/, '')))))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+      const page = Math.max(1, Number(query.get('page')) || 1), limit = Math.max(1, Math.min(100, Number(query.get('limit')) || 25));
+      return { status: 200, body: { items: visible.slice((page - 1) * limit, page * limit), total: visible.length, page, limit } };
     }
     if (method === 'POST' && parts[3] === 'leads' && parts.length === 4) {
       if (!fieldAccess(orgId, 'leads.create')) return error(403, 'ACCESS_DENIED', 'Accès refusé');

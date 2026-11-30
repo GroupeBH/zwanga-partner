@@ -59,7 +59,8 @@ export function errorCode(error: unknown): ApiErrorCode | 'NETWORK' | null {
 export const api = createApi({
   reducerPath: 'api',
   baseQuery,
-  tagTypes: ['Session', 'Organizations', 'Capabilities', 'Field', 'Tickets', 'FieldReports', 'FieldEarnings'],
+  // Fleet : registre réel, contrats et versements (lib/api/fleet-registry.ts, fleet-payments.ts) ; AssetCredits : lib/api/asset-credit.ts.
+  tagTypes: ['Session', 'Organizations', 'Capabilities', 'Field', 'Tickets', 'FieldReports', 'FieldEarnings', 'Fleet', 'AssetCredits'],
   endpoints: (builder) => ({
     session: builder.query<SessionInfo, void>({ query: () => 'auth/session', providesTags: ['Session'] }),
     login: builder.mutation<{ ok: true; nextPath: string }, { phone: string; pin: string }>({
@@ -95,8 +96,13 @@ export const api = createApi({
       providesTags: (_result, _error, id) => [{ type: 'Capabilities', id }],
     }),
     fieldOverview: builder.query<FieldOverview, string>({
-      query: (id) => `backend/partners/organizations/${encodeURIComponent(id)}/field/overview`,
+      query: (id) => `backend/partners/organizations/${encodeURIComponent(id)}/field/overview?view=summary`,
       providesTags: (_result, _error, id) => [{ type: 'Field', id }],
+    }),
+    fieldLeads: builder.query<{ items: FieldOverview['leads']; total: number; page: number; limit: number }, { organizationId: string; page?: number; search?: string; filter?: 'all' | 'progress' | 'done'; status?: string; id?: string }>({
+      query: ({ organizationId, ...params }) => ({ url: `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/leads`, params: { ...params, limit: 25 } }),
+      providesTags: (_result, _error, { organizationId }) => [{ type: 'Field', id: organizationId }],
+      keepUnusedDataFor: 30,
     }),
     fieldTeam: builder.query<FieldTeam, string>({
       query: (id) => `backend/partners/organizations/${encodeURIComponent(id)}/field/team`,
@@ -153,6 +159,7 @@ export const {
   useCapabilitiesQuery,
   useMockActivateOrganizationMutation,
   useFieldOverviewQuery,
+  useFieldLeadsQuery,
   useFieldTeamQuery,
   useFieldEarningsQuery,
   useFieldReportsQuery,

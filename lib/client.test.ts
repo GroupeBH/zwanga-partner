@@ -23,6 +23,10 @@ describe('safeNextPath', () => {
     expect(safeNextPath('/organisations/nouvelle')).toBe('/organisations/nouvelle');
     expect(safeNextPath('/o/abc/filleuls')).toBe('/o/abc/filleuls');
   });
+  it('keeps the activity chosen on the home page', () => {
+    const suite = new URLSearchParams('suite=%2Forganisations%2Fnouvelle%3Ftype%3DFLEET_OWNER').get('suite');
+    expect(safeNextPath(suite)).toBe('/organisations/nouvelle?type=FLEET_OWNER');
+  });
   it.each(['https://evil.example', '//evil.example', '/\\evil.example', '/api/auth/logout', '/organisationsX', null])(
     'falls back for %s',
     (value) => {

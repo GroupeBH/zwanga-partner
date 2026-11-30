@@ -1,5 +1,9 @@
 # Intégration avec zwanga-backend
 
+## Ajouts des 13 et 14 novembre 2026 : flotte réelle et crédit matériel
+
+Le backend fournit désormais un registre de flotte réel (capacité `fleet.registry`) et le suivi des versements des conducteurs aux propriétaires. Le portail l'utilise pour tous les espaces flotte : voir [Flotte réelle](#flotte-réelle--registre-contrats-et-versements). L'administration (contrôle des véhicules, crédit matériel) se fait dans `zwanga-admin`. Historique du chantier : [flottes et crédit matériel](flottes-credit-materiel-2026-11-13.md).
+
 État au 8 novembre 2026 : le premier module partenaires, dédié aux agents terrain, est implémenté dans `zwanga-backend`.
 
 Zwanga Hub Partner est un frontend Next.js. Les modules partenaires (§12.1 : Partners, Organizations, Contracts, Affiliation, Fraud, Finance, Payouts…) sont destinés au monolithe NestJS `zwanga-backend`.
@@ -57,3 +61,103 @@ Le statut conducteur est lu depuis le compte Zwanga, la vérification d'identit�
 | B3 | Connexion par OTP SMS (§10.2), PIN facultatif pour les affiliés. | §10.2 |
 | B4 | Lecture minimisée des filleuls (initiales, statut, dates ; jamais le numéro complet ni la pièce, §2.2) et rattachement d'un code à une communauté ou à un relais. | sprint 3 |
 | B5 | Versements partenaires réutilisant PawaPay/FlexPay, avec clé d'idempotence fournie par l'appelant. | sprint 5 |
+| B6 | `POST /partners/admin/organizations` : création d'une entreprise par un administrateur Zwanga. Implémenté dans `zwanga-backend`, pas encore déployé. | écran « Entreprises » de `zwanga-admin` |
+| B7 | `POST /partners/admin/organizations/:id/managers` : rattachement d'un responsable ou d'un gestionnaire (compte existant ou nouveau compte). Implémenté, avec la migration `1780000121000-PartnerCompanyManagers`. | idem |
+| B8 | `DELETE /partners/admin/organizations/:id/managers/:userId` : retrait d'un responsable ou d'un gestionnaire. Implémenté. | idem |
+| B9 | **Module Flotte : véhicules** (§4, §14.1). En partie implémenté autrement : registre réel `partners/organizations/:id/fleet-registry` (véhicules, contrôle Zwanga, affectation, clôture, pause). Pièces, trajets et revenus par véhicule restent à faire. | rubriques Véhicules, Accueil |
+| B10 | **Module Flotte : chauffeurs**. En partie implémenté autrement : contrats à forfait fixe par jour, semaine ou mois, versements déclarés par le conducteur et confirmés par la flotte (`fleet-assignments`). Le pourcentage, le compte avec primes et retenues, les retards calculés et la carte en direct ne sont pas retenus par le backend à ce jour. | rubrique Chauffeurs |
+| B11 | **Compléments du registre** demandés par le portail et l'admin : voir [Changements backend demandés](#changements-backend-demandés-pour-la-flotte). | flotte réelle |
+
+### B6 à B8 : entreprises créées par Zwanga
+
+`zwanga-admin` appelle ces routes depuis la page « Entreprises » (`app/(admin)/companies`). Elles sont implémentées dans `zwanga-backend` (`src/partners`). Tant qu'elles ne sont pas déployées, l'écran indique que la mise à jour du serveur est en attente : il ne plante pas.
+
+La contrainte `partner_members_role_check` n'acceptait que `ORG_ADMIN`, `FIELD_SUPERVISOR` et `FIELD_AGENT`. La migration `1780000121000-PartnerCompanyManagers` y ajoute `ORG_MANAGER`. Elle s'applique au déploiement avec `migration:run:prod`. Son annulation est refusée tant qu'un rattachement `ORG_MANAGER` existe.
+
+Toutes les routes sont réservées à `ADMIN` et `SUPER_ADMIN`, avec `@SensitiveThrottle`, comme les routes terrain voisines dans `partners.controller.ts`.
+
+**B6 : créer une entreprise**
+
+- Corps de la requête : `{ displayName: string (2 à 160), legalName?: string (2 à 200), partnerTypes: ('FLEET_OWNER' | 'AFFILIATE')[] }`. Au moins une catégorie, sans doublon. `FIELD_MARKETING` est refusé : les équipes terrain passent par `POST /admin/field/organizations`.
+- Création :
+  - `legalType: 'COMPANY'`, pour que l'entreprise apparaisse dans `GET /admin/organizations?scope=COMPANY` ;
+  - `status: 'ACTIVE'` d'emblée, puisque Zwanga crée l'espace lui-même ;
+  - chaque catégorie à `ACTIVE` ;
+  - aucun membre créé, et notamment pas l'administrateur appelant.
+- Réponse `201` : `{ id, displayName, legalName, legalType, status, partnerTypes, createdAt }`, la même forme qu'un élément de `GET /admin/organizations`.
+
+**B7 : rattacher un responsable ou un gestionnaire**
+
+- Corps de la requête : celui de `CreateFieldAgentDto` (`accountMode`, `userId` ou `phone`/`firstName`/`lastName`/`initialPin`), avec `role: 'ORG_ADMIN' | 'ORG_MANAGER'` obligatoire.
+- La logique de compte de `createFieldAgent` est reprise à l'identique dans `addCompanyManager`, sans modifier `createFieldAgent`. Une méthode privée commune pourra être extraite plus tard.
+  - Un compte existant garde son profil et son PIN. Il est refusé s'il est inactif ou suspendu, s'il a un rôle admin ou marketer, ou s'il n'a pas de PIN ou de téléphone.
+  - Un nouveau compte est un `PASSENGER` avec son PIN haché, son téléphone au format canonique et le conflit `23505` géré.
+- L'espace doit exister et ne pas contenir `FIELD_MARKETING`. Un statut `CLOSED` renvoie `409`.
+- Un membre `REMOVED` est réactivé avec le nouveau rôle. Un membre déjà `ACTIVE` renvoie `409`.
+- Réponse `201` : `{ userId, name, phone, role, status }`.
+
+**B8 : retirer un responsable ou un gestionnaire**
+
+- Seuls les membres `ACTIVE` dont le rôle est `ORG_ADMIN` ou `ORG_MANAGER` peuvent être retirés ; les autres renvoient `404`. Le statut passe à `REMOVED` et le compte Zwanga reste intact.
+- Retirer le dernier `ORG_ADMIN` actif renvoie `409` (« Rattachez d'abord un autre responsable »), pour qu'aucune entreprise ne reste sans responsable.
+- Réponse `200` : `{ ok: true }`.
+
+Pour un espace flotte, `capabilities` renvoie maintenant `fleet.registry` et les droits du registre : un responsable ou un gestionnaire y trouve le module Flotte réel, décrit ci-dessous. Les espaces d'affiliation n'ont encore que `organization.read`, donc seulement le tableau de bord de l'entreprise.
+
+### Flotte réelle : registre, contrats et versements
+
+Depuis la migration `1780000126000-FleetExternalPayments`, `GET /partners/organizations/:id/capabilities` renvoie pour un espace « Propriétaire de véhicules » (actif ou suspendu) la capacité `fleet.registry` et :
+
+- `vehicles.read` pour tous les rôles de la flotte (ORG_ADMIN, ORG_MANAGER, FLEET_MANAGER, VIEWER, FINANCE_VIEWER) ;
+- `vehicles.request`, `vehicles.assign_driver` et `fleet.payments.confirm` pour les responsables d'un espace actif.
+
+Le portail affiche alors le module Flotte (`isRegistryFleet` dans `lib/navigation.ts`). Sans cette capacité, les rubriques Flotte indiquent que le module n'est pas encore disponible : aucune donnée n'est simulée.
+
+| Écran | Fichier | Routes du backend |
+|---|---|---|
+| Accueil : parc, actions à traiter, versements des contrats en cours | `components/registry-dashboard.tsx` | `GET …/fleet-registry`, `GET …/fleet-assignments`, `GET …/fleet-assignments/:id/payments` (6 contrats au plus) |
+| Véhicules : liste, filtres, ajout | `components/fleet-registry.tsx` | `GET` et `POST …/fleet-registry` |
+| Fiche véhicule : étapes, contrat en cours, proposition de contrat, clôture, pause, historique | `components/registry-vehicle.tsx` | `POST …/fleet-registry/:id/assign`, `/close`, `/state` |
+| Chauffeurs : contrats en cours, invitations, contrats terminés | `components/registry-drivers.tsx` | `GET …/fleet-assignments?before=` |
+| Contrat : conditions, forfait, reçu, à confirmer, versements | `components/fleet-payments.tsx` | `GET …/fleet-assignments/:id/payments`, `POST …/payments/:paymentId/decide` |
+
+Règles appliquées, identiques au backend :
+
+- montants en centimes CDF, saisis en FC entiers (multiples de 100 centimes) ;
+- une déclaration n'est comptée comme reçue qu'après confirmation ; un refus exige un motif ;
+- un conducteur ne confirme jamais son propre versement, et une décision n'est jamais réécrite ;
+- aucun retard, prorata ni pénalité n'est calculé, et aucun portefeuille n'est débité.
+
+Les messages d'erreur du backend (déjà rédigés pour l'utilisateur) sont affichés tels quels. Le backend limite chaque route à 30 appels par minute et par utilisateur : l'accueil ne lit donc que les 6 contrats en cours les plus récents.
+
+Côté `zwanga-admin` :
+
+- « Contrôle des flottes » (`/fleet-registry`) utilise `GET /partners/fleet-registry/review` et `POST /partners/fleet-registry/:id/review`. Le contrôleur choisit le véhicule actif de même plaque via `GET /admin/vehicles`. Il voit alors le conducteur titulaire, seul à pouvoir accepter un contrat.
+- « Crédit matériel » (`/asset-credits`) utilise `/asset-credits/*`.
+
+Les pages `/flottes-controle` et `/credits` de ce portail font doublon avec ces écrans.
+
+#### Changements backend demandés pour la flotte
+
+1. **Conducteur éligible.** L'affectation exige l'identifiant (UUID) du conducteur, qui doit être le titulaire du véhicule Zwanga rattaché. Aucune route partenaire ne permet de le trouver : le propriétaire doit le demander à Zwanga, qui le lit dans « Contrôle des flottes ». Il faudrait renvoyer ce conducteur (identifiant et nom) dans `GET fleet-registry`, ou accepter une affectation par numéro de téléphone.
+2. **Totaux dans la liste des contrats.** Il faudrait ajouter `confirmedMinor`, `declaredMinor` et le nombre de déclarations en attente à `GET fleet-assignments`. Cela signalerait les versements à confirmer de toute la flotte sans un appel par contrat.
+3. **Projection des contrats.** Il manque `vehicleId`, `driverId`, `acceptedAt` et `endedAt`. Le portail rapproche aujourd'hui un contrat de son véhicule par la plaque, et ne peut pas afficher la date d'acceptation.
+4. **Lecture unitaire et pagination.** Il faudrait `GET fleet-registry/:id` et une pagination au-delà de 100 véhicules.
+5. **Notifications.** Le propriétaire n'est pas prévenu d'une invitation acceptée ou refusée, ni d'une déclaration de versement. Le conducteur n'est pas prévenu d'une décision.
+6. **Suite de B9/B10 à re-spécifier.** Pièces des véhicules, trajets et revenus par véhicule, carte en direct avec consentement (§4.2) : ces fonctions doivent être redéfinies en cohérence avec le forfait fixe retenu.
+
+### B9 et B10 : proposition initiale, non retenue
+
+Le portail avait d'abord simulé un module Flotte inspiré d'Uber Fleet et de Yango Fleet. Il comprenait :
+- une rémunération fixe ou au pourcentage ;
+- un compte du chauffeur avec primes et retenues ;
+- des retards calculés ;
+- une carte en direct ;
+- les revenus par véhicule.
+
+Le backend a retenu un autre modèle, celui du registre décrit plus haut. La simulation a donc été retirée le 14 novembre 2026 : code, drapeau `PARTNERS_FLEET_PREVIEW` et dépendance Leaflet.
+
+Trois fonctions de cette proposition restent à re-spécifier avec le backend, en cohérence avec le forfait fixe :
+- **Pièces des véhicules** (§2.4) : carte rose, assurance, contrôle technique et autorisation de transport, avec leurs échéances.
+- **Trajets et revenus par véhicule** (§4.3) : brut, commission, part du conducteur.
+- **Carte en direct** (§4.2) : seulement pendant une affectation active et avec l'accord du conducteur, consultations journalisées, historique de 30 jours au plus. En production, elle nécessite un fournisseur de tuiles sous contrat.

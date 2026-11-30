@@ -7,7 +7,7 @@ import { CircleAlert, Phone, Plus, Search, X } from 'lucide-react';
 import { Alert, Button, TextField, buttonClass } from '@/components/ui';
 import { Sheet } from '@/components/sheet';
 import { useT } from '@/components/providers';
-import { errorCode, useCreateFieldLeadMutation, useFieldOverviewQuery } from '@/lib/api/api';
+import { errorCode, useCreateFieldLeadMutation, useFieldOverviewQuery, useFieldLeadsQuery } from '@/lib/api/api';
 import type { Capabilities, FieldLead, FieldLeadStatus } from '@/lib/api/types';
 import { BarList, ChartCard } from '@/components/charts';
 import { MyPerformance } from '@/components/field-stats';
@@ -45,12 +45,19 @@ export function FieldWorkspace({ organizationId, capabilities }: { organizationI
   const [filter, setFilter] = useState<'all' | 'progress' | 'done'>('all');
   const [status, setStatus] = useState<FieldLeadStatus | null>(null);
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const pageKey = `${organizationId}:${debouncedQuery}:${filter}:${status}`;
+  const [paging, setPaging] = useState({ key: pageKey, page: 1 });
+  const page = paging.key === pageKey ? paging.page : 1;
+  const { currentData: leadPage, isFetching: loadingLeads, error: leadsError, refetch: reloadLeads } = useFieldLeadsQuery({ organizationId, page, search: debouncedQuery || undefined, filter, status: status ?? undefined }, { refetchOnFocus: true });
+  useEffect(() => { const timer = setTimeout(() => setDebouncedQuery(query), 350); return () => clearTimeout(timer); }, [query]);
   const [added, setAdded] = useState<string | null>(null);
   const canCreate = capabilities.permissions.includes('leads.create');
-  const leads = data?.leads ?? [];
+  const leads = leadPage?.items ?? [];
+  const total = data?.summary?.total ?? 0;
   const teamView = capabilities.permissions.includes('recruits.read_team');
-  const visible = leads.filter((lead) => (status ? lead.status === status : filter === 'all' || (filter === 'done' ? lead.status === 'FIRST_TRIP' : lead.status !== 'FIRST_TRIP')) && matchesLead(lead, query));
-  const counts = { all: leads.length, progress: leads.filter((lead) => lead.status !== 'FIRST_TRIP').length, done: leads.filter((lead) => lead.status === 'FIRST_TRIP').length };
+  const visible = leads;
+  const counts = data?.summary?.counts ?? { all: 0, progress: 0, done: 0 };
 
   useEffect(() => {
     if (!added) return;
@@ -86,14 +93,15 @@ export function FieldWorkspace({ organizationId, capabilities }: { organizationI
       form.reset();
       setShowForm(false);
       setView('leads');
+      setPaging({ key: pageKey, page: 1 });
       setAdded(`${firstName} ${lastName}`);
     }
   }
 
-  const statusChart = leads.length > 0 && (
+  const statusChart = total > 0 && (
     <ChartCard title="Où en sont les conducteurs ?" subtitle="Statut actuel de chaque dossier · touchez une ligne pour filtrer la liste">
       <BarList label="Conducteurs par statut" labelWidth="sm:w-64" selected={status} onSelect={selectStatus}
-        bars={statusBreakdown(leads).map((row) => ({ key: row.status, label: LEAD_STATUS_LABEL[row.status], value: row.count }))} />
+        bars={(data?.summary?.byStatus ?? statusBreakdown([])).map((row) => ({ key: row.status, label: LEAD_STATUS_LABEL[row.status], value: row.count }))} />
     </ChartCard>
   );
 
@@ -106,21 +114,21 @@ export function FieldWorkspace({ organizationId, capabilities }: { organizationI
       />
 
       <div className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-surface p-1 lg:hidden" role="tablist" aria-label="Affichage">
-        {([['leads', `Conducteurs (${leads.length})`], ['stats', 'Statistiques']] as const).map(([value, label]) => (
+        {([['leads', `Conducteurs (${total})`], ['stats', 'Statistiques']] as const).map(([value, label]) => (
           <button key={value} type="button" role="tab" aria-selected={view === value} onClick={() => setView(value)}
             className={clsx('min-h-11 rounded-xl text-sm font-semibold transition-colors', view === value ? 'bg-brand-700 text-white' : 'text-muted')}>{label}</button>
         ))}
       </div>
 
       <div className={clsx('flex flex-col gap-6 lg:gap-8', view !== 'stats' && 'max-lg:hidden')}>
-        {data && <MyPerformance organizationId={organizationId} capabilities={capabilities} leads={leads} target={data.target} />}
+        {data?.summary && <MyPerformance organizationId={organizationId} capabilities={capabilities} leads={[]} target={data.target} summary={data.summary} />}
         <div className="lg:hidden">{statusChart}</div>
       </div>
 
       <section aria-labelledby="leads-title" className={clsx('flex flex-col gap-4', canCreate && 'max-lg:pb-16', view !== 'leads' && 'max-lg:hidden')}>
         <div className="max-lg:sr-only">
           <h2 id="leads-title" className="text-lg font-semibold">Conducteurs démarchés</h2>
-          <p className="text-sm text-muted">{teamView ? 'Dossiers de l’équipe' : 'Vos dossiers'} · {leads.length} conducteur{leads.length > 1 ? 's' : ''}</p>
+          <p className="text-sm text-muted">{teamView ? 'Dossiers de l’équipe' : 'Vos dossiers'} · {total} conducteur{total > 1 ? 's' : ''}</p>
         </div>
         <div className="max-lg:hidden">{statusChart}</div>
 
@@ -151,12 +159,13 @@ export function FieldWorkspace({ organizationId, capabilities }: { organizationI
           </div>
         </div>
 
-        {isLoading && <p className="text-sm text-muted">Chargement…</p>}
+        {(isLoading || loadingLeads) && <p className="text-sm text-muted">Chargement…</p>}
+        {leadsError && <div className="flex flex-wrap items-center gap-3"><Alert>Liste indisponible.</Alert><Button variant="secondary" onClick={() => reloadLeads()}>Réessayer</Button></div>}
         {error && <div className="flex flex-wrap items-center gap-3"><Alert>Impossible de charger les conducteurs.</Alert><Button variant="secondary" onClick={() => refetch()}>Réessayer</Button></div>}
-        {data && visible.length === 0 && (
+        {leadPage && !loadingLeads && visible.length === 0 && (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line px-4 py-10 text-center">
-            <p className="text-sm text-muted">{!leads.length ? 'Aucun conducteur démarché pour le moment.' : query ? `Aucun conducteur ne correspond à « ${query} ».` : 'Aucun conducteur dans ce filtre.'}</p>
-            {!leads.length && canCreate && <Button onClick={openForm}><Plus size={18} aria-hidden />Ajouter mon premier conducteur</Button>}
+            <p className="text-sm text-muted">{!total ? 'Aucun conducteur démarché pour le moment.' : query ? `Aucun conducteur ne correspond à « ${query} ».` : 'Aucun conducteur dans ce filtre.'}</p>
+            {!total && canCreate && <Button onClick={openForm}><Plus size={18} aria-hidden />Ajouter mon premier conducteur</Button>}
           </div>
         )}
         {data && visible.length > 0 && (
@@ -184,6 +193,12 @@ export function FieldWorkspace({ organizationId, capabilities }: { organizationI
           </ul>
         )}
       </section>
+
+      {(page > 1 || (leadPage?.total ?? 0) > 25) && <div className="flex flex-wrap items-center gap-3" aria-label="Pagination des conducteurs">
+        <Button variant="secondary" disabled={loadingLeads || page === 1} onClick={() => setPaging({ key: pageKey, page: page - 1 })}>Précédent</Button>
+        <span className="text-sm text-muted">Page {page} · {leadPage?.total ?? '…'} résultat(s)</span>
+        <Button variant="secondary" disabled={loadingLeads || !leadPage || page * 25 >= leadPage.total} onClick={() => setPaging({ key: pageKey, page: page + 1 })}>Suivant</Button>
+      </div>}
 
       {canCreate && !showForm && (
         <button type="button" onClick={openForm}

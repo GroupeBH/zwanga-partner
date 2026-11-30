@@ -16,10 +16,11 @@ import {
 import { isReadOnly, LIFECYCLE_STEPS, lifecycleIndex } from '@/lib/lifecycle';
 import type { MessageKey } from '@/lib/i18n';
 import type { Permission } from '@/lib/domain/catalog';
-import { canOpen, type Section } from '@/lib/navigation';
+import { canOpen, isRegistryFleet, type Section } from '@/lib/navigation';
+import { RegistryDashboard } from '@/components/registry-dashboard';
 
 const SUMMARY_CARDS: { label: MessageKey; anyOf: Permission[]; icon: LucideIcon }[] = [
-  { label: 'dashboard.earnings', anyOf: ['earnings.read', 'fleet_earnings.read'], icon: Wallet },
+  { label: 'dashboard.earnings', anyOf: ['earnings.read'], icon: Wallet },
   { label: 'dashboard.referrals', anyOf: ['referrals.read'], icon: UserPlus },
   { label: 'dashboard.withdraw', anyOf: ['payouts.request'], icon: Banknote },
 ];
@@ -46,6 +47,7 @@ export default function DashboardPage() {
   const granted = new Set(capabilities.permissions);
   const field = status === 'ACTIVE' && capabilities.activePartnerTypes.includes('FIELD_MARKETING');
   const shortcuts = FIELD_SHORTCUTS.filter((shortcut) => canOpen(shortcut.section, capabilities));
+  const fleet = canOpen('vehicules', capabilities);
   const summary = SUMMARY_CARDS.filter((card) => card.anyOf.some((p) => granted.has(p)));
 
   return (
@@ -115,7 +117,8 @@ export default function DashboardPage() {
           </div>
         </section>
       )}
-      {status === 'ACTIVE' && !field && <p className="text-sm text-muted">{t('dashboard.activeIntro')}</p>}
+      {fleet && isRegistryFleet(capabilities) && <RegistryDashboard organizationId={organizationId} capabilities={capabilities} />}
+      {status === 'ACTIVE' && !field && !fleet && <p className="text-sm text-muted">{t('dashboard.activeIntro')}</p>}
 
       {(status === 'ACTIVE' || isReadOnly(status)) && summary.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-3">

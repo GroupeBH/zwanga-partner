@@ -6,76 +6,101 @@
   "landing": {
     "skip": "Aller au contenu",
     "nav": {
-      "partners": "Partenaires",
+      "partners": "Profils partenaires",
       "how": "Comment ça marche",
       "benefits": "Avantages",
-      "login": "Se connecter"
+      "login": "Se connecter",
+      "join": "Devenir partenaire"
     },
     "hero": {
       "eyebrow": "Le programme partenaires de Zwanga",
-      "title": "Votre activité terrain Zwanga, au même endroit",
-      "subtitle": "Votre administrateur Zwanga crée votre accès. Connectez-vous pour suivre les conducteurs démarchés, leur progression, votre objectif et vos signalements.",
-      "cta": "Accéder à mon espace",
+      "title": "Développez vos revenus avec Zwanga",
+      "subtitle": "Propriétaires de véhicules, communautés, agents terrain : chaque partenaire a son espace pour suivre son activité, ses contrats et ses gains, depuis son téléphone.",
+      "cta": "Devenir partenaire",
       "secondary": "J'ai déjà un compte",
-      "note": "Avec votre compte Zwanga habituel. Rien à télécharger."
+      "note": "Avec votre compte Zwanga habituel. Rien à télécharger.",
+      "youAre": "Vous êtes :",
+      "chipFleet": "Propriétaire de véhicules",
+      "chipAffiliate": "Leader de communauté",
+      "chipField": "Agent terrain"
     },
     "preview": {
       "label": "Exemple d'écran",
-      "earnings": "Objectif atteint",
+      "space": "Mon espace partenaire",
+      "earnings": "Vos gains",
       "period": "Ce mois-ci",
-      "referrals": "Conducteurs démarchés",
-      "active": "inscrits",
-      "withdraw": "Signaler un problème"
+      "vehicles": "Véhicules",
+      "vehiclesValue": "3 en circulation",
+      "referrals": "Filleuls",
+      "referralsValue": "42 · 31 actifs",
+      "leads": "Conducteurs démarchés",
+      "leadsValue": "8 / 12",
+      "withdraw": "Versement Mobile Money"
     },
     "partners": {
-      "title": "Les espaces partenaires Zwanga",
-      "intro": "L'espace des agents terrain est disponible sur invitation d'un administrateur Zwanga. Les autres activités arrivent progressivement.",
-      "soon": "Ouverture prochaine",
+      "title": "Une plateforme, plusieurs façons de travailler avec Zwanga",
+      "intro": "Choisissez une ou plusieurs activités : votre espace s'adapte à ce que vous faites.",
+      "open": "Inscription en ligne",
+      "invite": "Sur invitation",
+      "review": "Zwanga vérifie chaque demande avant d'activer l'espace.",
       "fleet": {
         "title": "Propriétaires de véhicules",
         "text": "Mettez vos véhicules à disposition et suivez leurs revenus en toute transparence.",
         "p1": "Trajets et revenus suivis véhicule par véhicule",
         "p2": "Décomptes clairs et versements réguliers",
-        "p3": "Échéances des documents (assurance, contrôle technique) rappelées"
-      },
-      "field": {
-        "title": "Agents marketing terrain",
-        "text": "Les administrateurs Zwanga créent votre compte et vous donnent accès à votre équipe terrain.",
-        "p1": "Saisie des conducteurs démarchés",
-        "p2": "Suivi de l'inscription jusqu'à la première course",
-        "p3": "Objectifs mensuels et tickets de support accessibles"
+        "p3": "Échéances des documents (assurance, contrôle technique) rappelées",
+        "cta": "Inscrire mes véhicules"
       },
       "affiliate": {
         "title": "Affiliés et leaders de communauté",
         "text": "Églises, associations, groupements : partagez votre code et gagnez sur l'activité de vos filleuls.",
         "p1": "Code et lien à partager par WhatsApp, SMS ou QR code",
         "p2": "Gains à l'inscription, puis sur l'activité de vos filleuls",
-        "p3": "Le leader suit les résultats de chaque relais"
+        "p3": "Le leader suit les résultats de chaque relais",
+        "cta": "Inscrire ma communauté"
+      },
+      "field": {
+        "title": "Agents marketing terrain",
+        "text": "Recrutez des conducteurs pour Zwanga et suivez leur parcours jusqu'au premier trajet.",
+        "p1": "Conducteurs démarchés et rapports du jour depuis le téléphone",
+        "p2": "Suivi de l'inscription jusqu'à la première course",
+        "p3": "Objectif mensuel et performance de l'équipe",
+        "cta": "Accéder à mon espace agent",
+        "note": "Votre compte est créé par un administrateur Zwanga."
+      },
+      "next": {
+        "title": "Prochaines ouvertures",
+        "corporate": "Entreprises",
+        "corporateText": "La mobilité de vos équipes",
+        "travel": "Agences de voyage",
+        "travelText": "Des trajets pour vos clients",
+        "government": "Institutions",
+        "governmentText": "Partenariats publics"
       }
     },
     "how": {
       "title": "Comment ça marche",
       "s1": "Connectez-vous",
       "s1Text": "avec le numéro et le code PIN de votre compte Zwanga.",
-      "s2": "Ouvrez votre espace",
-      "s2Text": "votre administrateur Zwanga crée votre compte et vous affecte à une équipe.",
+      "s2": "Créez votre espace",
+      "s2Text": "et choisissez vos activités : véhicules ou communauté. Les équipes terrain sont créées par Zwanga.",
       "s3": "Complétez votre dossier",
       "s3Text": "pièce d'identité et compte Mobile Money à votre nom.",
       "s4": "Vérification et contrat",
       "s4Text": "Zwanga vérifie votre dossier, puis vous acceptez votre contrat en ligne.",
       "s5": "Commencez à gagner",
-      "s5Text": "suivez vos résultats et retirez vos gains."
+      "s5Text": "suivez vos résultats et vos gains."
     },
     "benefits": {
-      "title": "Pensé pour vous, sur le terrain",
-      "mobileMoney": "Suivi des conducteurs",
-      "mobileMoneyText": "Retrouvez les conducteurs que vous avez démarchés et voyez leur progression jusqu'au premier trajet.",
-      "currency": "Un objectif mensuel clair",
-      "currencyText": "Votre cible et son avancement sont visibles dans votre espace terrain.",
-      "transparency": "Problèmes signalés",
-      "transparencyText": "Créez un ticket et suivez sa prise en charge par l'équipe support.",
-      "security": "Des accès adaptés à votre rôle",
-      "securityText": "Un agent voit ses dossiers ; un superviseur peut suivre ceux de son équipe.",
+      "title": "Pensé pour les partenaires, sur le terrain",
+      "mobileMoney": "Versements Mobile Money",
+      "mobileMoneyText": "M-Pesa, Orange Money ou Airtel Money, sur un compte vérifié à votre nom.",
+      "currency": "CDF ou USD, sans surprise",
+      "currencyText": "Chaque gain reste dans sa devise. Aucune conversion cachée.",
+      "transparency": "Tout est traçable",
+      "transparencyText": "Chaque gain indique d'où il vient, et vos décomptes restent consultables.",
+      "security": "Des accès adaptés à chaque rôle",
+      "securityText": "Le responsable voit toute son organisation ; un agent ou un relais ne voit que ses propres dossiers.",
       "phone": "Fait pour votre téléphone",
       "phoneText": "Léger, installable comme une application, utilisable avec une connexion faible.",
       "language": "Dans votre langue",
@@ -87,8 +112,8 @@
       "cta": "Inscrire ma communauté"
     },
     "final": {
-      "title": "Votre équipe terrain vous attend",
-      "text": "Votre administrateur Zwanga crée votre compte et vous attribue un objectif. Connectez-vous avec votre téléphone et votre PIN."
+      "title": "Prêt à rejoindre Zwanga Hub Partner ?",
+      "text": "Créez votre espace en quelques minutes : Zwanga vérifie chaque demande avant de l'activer. Agent terrain ? Connectez-vous avec le compte créé par votre administrateur."
     },
     "footer": {
       "operator": "Zwanga Hub Partner est exploité par Bisotech GIE.",
@@ -233,7 +258,8 @@
       "terrain": "Conducteurs",
       "rapports": "Rapport",
       "equipe": "Équipe",
-      "more": "Plus"
+      "more": "Plus",
+      "chauffeurs": "Chauffeurs"
     },
     "groups": {
       "field": "Terrain",
@@ -250,7 +276,8 @@
     "documents": "Documents",
     "members": "Membres",
     "support": "Assistance",
-    "switchOrg": "Changer d'espace"
+    "switchOrg": "Changer d'espace",
+    "drivers": "Chauffeurs"
   },
   "module": {
     "comingSoon": "Cette section arrive dans un prochain sprint.",

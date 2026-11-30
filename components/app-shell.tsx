@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useParams, usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import {
-  ArrowLeftRight, Banknote, Building2, Car, ClipboardList, FileText, FolderOpen, Gift, LayoutDashboard, LifeBuoy,
+  ArrowLeftRight, Banknote, Building2, Car, ClipboardList, FileText, FolderOpen, Gift, IdCard, LayoutDashboard, LifeBuoy,
   LogOut, MapPinned, Megaphone, Menu, Route, UserPlus, Users, UsersRound, Wallet, X,
 } from 'lucide-react';
 import { BrandLockup, BrandMark } from '@/components/brand';
@@ -15,12 +15,17 @@ import { Avatar } from '@/components/ui';
 import { useCapabilitiesQuery, useMyOrganizationsQuery } from '@/lib/api/api';
 import type { MessageKey } from '@/lib/i18n';
 import { NAV_GROUPS, SECTIONS, visibleSections, type NavGroup, type Section } from '@/lib/navigation';
+import { useAssetAccessQuery } from '@/lib/api/asset-credit';
+function CreditAdminLink() {
+  const {data}=useAssetAccessQuery();
+  return data?.canRead ? <><Link href="/credits" className="rounded-xl px-3 py-2.5 text-sm font-semibold text-night-ink hover:bg-white/5">Crédits matériel</Link><Link href="/flottes-controle" className="rounded-xl px-3 py-2.5 text-sm font-semibold text-night-ink hover:bg-white/5">Contrôles des flottes</Link></> : null;
+}
 
 type Icon = ComponentType<{ size?: number; className?: string; 'aria-hidden'?: boolean }>;
 
 const SECTION_ICON: Record<Section, Icon> = {
   terrain: Route, rapports: ClipboardList, zones: MapPinned, parrainage: Gift, equipe: Users,
-  filleuls: UserPlus, communaute: UsersRound, campagnes: Megaphone, vehicules: Car,
+  filleuls: UserPlus, communaute: UsersRound, campagnes: Megaphone, vehicules: Car, chauffeurs: IdCard,
   gains: Wallet, retirer: Banknote, contrats: FileText, documents: FolderOpen, membres: Users, assistance: LifeBuoy,
 };
 
@@ -72,8 +77,8 @@ function useNavModel() {
   return { base, organization, home, groups, primary };
 }
 
-const PRIMARY_ORDER: Section[] = ['terrain', 'rapports', 'equipe', 'filleuls', 'gains', 'vehicules', 'assistance'];
-const SHORT_LABEL: Partial<Record<Section, MessageKey>> = { terrain: 'nav.short.terrain', rapports: 'nav.short.rapports', equipe: 'nav.short.equipe' };
+const PRIMARY_ORDER: Section[] = ['terrain', 'rapports', 'equipe', 'filleuls', 'vehicules', 'chauffeurs', 'gains', 'assistance'];
+const SHORT_LABEL: Partial<Record<Section, MessageKey>> = { terrain: 'nav.short.terrain', rapports: 'nav.short.rapports', equipe: 'nav.short.equipe', chauffeurs: 'nav.short.chauffeurs' };
 
 /** Contenu de la barre latérale : espace courant, rubriques autorisées, compte. */
 function SidebarContent({ name, onLogout, loggingOut }: { name: string; onLogout: () => void; loggingOut: boolean }) {
@@ -83,6 +88,7 @@ function SidebarContent({ name, onLogout, loggingOut }: { name: string; onLogout
   return (
     <div className="flex h-full flex-col gap-5 overflow-y-auto px-4 py-5">
       <Link href="/organisations" className="px-2" aria-label={t('app.name')}><BrandLockup size={30} inverse /></Link>
+      <CreditAdminLink />
 
       {organization ? (
         <div className="rounded-2xl border border-night-line bg-night-2 p-3">

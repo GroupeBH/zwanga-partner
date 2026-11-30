@@ -83,6 +83,7 @@ export type ScopeType = (typeof SCOPE_TYPES)[number];
 
 // §11.1 — codes de fonctionnalités activables par contrat
 export const FEATURES = {
+  'fleet.registry': { module: 'FLEET' },
   'fleet.vehicles': { module: 'FLEET' },
   'fleet.location': { module: 'FLEET' },
   'fleet.earnings': { module: 'FLEET' },
@@ -169,6 +170,10 @@ export const PERMISSIONS = {
   'vehicles.read': read('fleet.vehicles'),
   'vehicles.request': write('fleet.vehicles'),
   'vehicles.assign_driver': write('fleet.vehicles'),
+  // Returned by the real registry API; external receipt confirmation is not a payout.
+  'fleet.payments.confirm': write('fleet.registry'),
+  'fleet.applications.read': read('fleet.registry'),
+  'fleet.applications.review': write('fleet.registry'),
   'vehicles.location.read': read('fleet.location'),
   'trips.read': read('fleet.vehicles'),
   'fleet_earnings.read': read('fleet.earnings'),
@@ -219,6 +224,9 @@ export const ROLE_PERMISSIONS: Readonly<Record<OrgRole, readonly Permission[]>> 
     'vehicles.read',
     'vehicles.request',
     'vehicles.assign_driver',
+    'fleet.payments.confirm',
+    'fleet.applications.read',
+    'fleet.applications.review',
     'vehicles.location.read',
     'trips.read',
     'fleet_earnings.read',

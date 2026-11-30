@@ -4,7 +4,7 @@ import { isAuthPhoneValid, isPinValid } from '@/lib/auth/phone';
 import { isTrustedMutation } from '@/lib/server/csrf';
 import { apiError } from '@/lib/server/http';
 import { writeSession } from '@/lib/server/session';
-import { fieldLandingPath } from '@/lib/field-routing';
+import { loginLandingPath } from '@/lib/field-routing';
 import type { MyOrganization } from '@/lib/api/types';
 import { serverConfig } from '@/lib/server/config';
 import { forward, login } from '@/lib/server/zwanga-client';
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
       });
       if (memberships.ok) {
         const body = await memberships.json() as { items?: MyOrganization[] };
-        if (Array.isArray(body.items)) nextPath = fieldLandingPath(body.items) ?? nextPath;
+        if (Array.isArray(body.items)) nextPath = loginLandingPath(body.items);
       }
     } catch {
       // La connexion reste utilisable si la lecture des affectations échoue momentanément.

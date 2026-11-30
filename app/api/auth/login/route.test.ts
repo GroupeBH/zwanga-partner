@@ -36,6 +36,23 @@ describe('agent login destination', () => {
     expect(backend.forward).toHaveBeenCalledWith('partners/me/organizations', expect.objectContaining({ headers: { Authorization: 'Bearer test-token' } }));
   });
 
+  it('does not force a fleet manager who is also a field agent into the field workspace', async () => {
+    backend.forward.mockResolvedValue(Response.json({ items: [
+      { id: '11111111-1111-4111-8111-111111111111', status: 'ACTIVE', membershipStatus: 'ACTIVE', roles: ['FIELD_AGENT'], partnerTypes: [{ type: 'FIELD_MARKETING', status: 'ACTIVE' }] },
+      { id: '22222222-2222-4222-8222-222222222222', status: 'ACTIVE', membershipStatus: 'ACTIVE', roles: ['ORG_MANAGER'], partnerTypes: [{ type: 'FLEET_OWNER', status: 'ACTIVE' }] },
+    ] }));
+    const response = await POST(request());
+    expect(await response.json()).toEqual({ ok: true, nextPath: '/organisations' });
+  });
+
+  it('opens the dashboard of a fleet manager’s only space', async () => {
+    backend.forward.mockResolvedValue(Response.json({ items: [
+      { id: '22222222-2222-4222-8222-222222222222', status: 'ACTIVE', membershipStatus: 'ACTIVE', roles: ['ORG_ADMIN'], partnerTypes: [{ type: 'FLEET_OWNER', status: 'ACTIVE' }] },
+    ] }));
+    const response = await POST(request());
+    expect(await response.json()).toEqual({ ok: true, nextPath: '/o/22222222-2222-4222-8222-222222222222' });
+  });
+
   it('keeps the normal organization selection when no team is assigned', async () => {
     backend.forward.mockResolvedValue(Response.json({ items: [] }));
     const response = await POST(request());

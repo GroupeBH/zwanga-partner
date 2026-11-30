@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Plus } from 'lucide-react';
 import { Alert, Button, PageHeader, TextField, controlClass } from '@/components/ui';
 import { Sheet } from '@/components/sheet';
-import { errorCode, useCreateFieldTicketMutation, useFieldOverviewQuery, useFieldTicketsQuery } from '@/lib/api/api';
+import { errorCode, useCreateFieldTicketMutation, useFieldLeadsQuery, useFieldTicketsQuery } from '@/lib/api/api';
 import type { Capabilities, FieldTicket } from '@/lib/api/types';
 
 const STATUS: Record<FieldTicket['status'], string> = { OPEN: 'Ouvert', IN_PROGRESS: 'En cours', WAITING_USER: 'Réponse attendue', RESOLVED: 'Résolu', CLOSED: 'Fermé' };
@@ -15,12 +15,19 @@ export function FieldSupport({ organizationId, capabilities }: { organizationId:
   const [showForm, setShowForm] = useState(false);
   const [category, setCategory] = useState<FieldTicket['category']>('OTHER');
   const [leadId, setLeadId] = useState('');
+  const [leadSearch, setLeadSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [leadPaging, setLeadPaging] = useState({ search: '', page: 1 });
+  const leadPage = leadPaging.search === debouncedSearch ? leadPaging.page : 1;
+  useEffect(() => { const timer = setTimeout(() => setDebouncedSearch(leadSearch), 350); return () => clearTimeout(timer); }, [leadSearch]);
   const [sent, setSent] = useState(false);
   const [create, { isLoading: saving, error: saveError, reset }] = useCreateFieldTicketMutation();
   const { data, error, isLoading, refetch } = useFieldTicketsQuery(organizationId);
-  const { data: field } = useFieldOverviewQuery(organizationId, { skip: !capabilities.permissions.includes('recruits.read_own') });
+  const canReadLeads = capabilities.permissions.includes('recruits.read_own');
+  const { currentData: field, isFetching: loadingLeads, error: leadError, refetch: reloadLeads } = useFieldLeadsQuery({ organizationId, page: leadPage, search: debouncedSearch || undefined }, { skip: !canReadLeads || !showForm });
+  const { currentData: selected } = useFieldLeadsQuery({ organizationId, id: leadId }, { skip: !canReadLeads || !showForm || !leadId });
   const canCreate = capabilities.permissions.includes('support.tickets') && capabilities.organizationStatus === 'ACTIVE';
-  const leads = field?.leads ?? [];
+  const leads = [...new Map([...(selected?.items ?? []), ...(field?.items ?? [])].map(lead => [lead.id, lead])).values()];
 
   // « Signaler » depuis la fiche d'un conducteur : le formulaire s'ouvre avec ce conducteur.
   useEffect(() => {
@@ -77,13 +84,19 @@ export function FieldSupport({ organizationId, capabilities }: { organizationId:
             ))}
           </div>
         </fieldset>
-        {leads.length > 0 && (
+        {canReadLeads && (
           <div className="flex flex-col gap-1">
+            <TextField label="Rechercher un conducteur" value={leadSearch} onChange={event => setLeadSearch(event.target.value)} />
+            {leadError && <Button type="button" variant="secondary" onClick={() => reloadLeads()}>Réessayer le chargement des conducteurs</Button>}
             <label htmlFor="field-ticket-lead" className="text-sm font-medium">Conducteur concerné <span className="font-normal text-muted">(facultatif)</span></label>
             <select id="field-ticket-lead" value={leadId} onChange={(event) => setLeadId(event.target.value)} className={controlClass}>
               <option value="">Aucun</option>
               {leads.map((lead) => <option key={lead.id} value={lead.id}>{lead.firstName} {lead.lastName} · {lead.phone}</option>)}
             </select>
+            {(leadPage > 1 || (field?.total ?? 0) > 25) && <div className="flex flex-wrap items-center gap-3">
+              <Button type="button" variant="secondary" disabled={loadingLeads || leadPage === 1} onClick={() => setLeadPaging({ search: debouncedSearch, page: leadPage - 1 })}>Précédent</Button>
+              <Button type="button" variant="secondary" disabled={loadingLeads || !field || leadPage * 25 >= field.total} onClick={() => setLeadPaging({ search: debouncedSearch, page: leadPage + 1 })}>Suivant</Button>
+            </div>}
           </div>
         )}
         <TextField label="Sujet" name="subject" minLength={5} maxLength={120} required enterKeyHint="next" />

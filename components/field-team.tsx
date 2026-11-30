@@ -38,11 +38,16 @@ export function FieldTeamPage({ organizationId, capabilities }: { organizationId
   const leads = overview?.leads ?? [];
   const members = team.members.filter((member) => member.role !== 'ORG_ADMIN');
   const phones = new Map((directory?.items ?? []).map((member) => [member.userId, member.phone]));
-  const perAgent = supervisor ? leadsPerAgent(leads, members) : [];
+  const perAgent = supervisor ? overview?.summary
+    ? [...new Map([...members.map(member => [member.userId, { agentId: member.userId, inProgress: 0, firstTrip: 0 }] as const),
+      ...overview.summary.byAgent.map(row => [row.agentId, row] as const)]).values()]
+      .map(row => ({ ...row, name: members.find(member => member.userId === row.agentId)?.name || 'Ancien membre' }))
+      .sort((a, b) => b.inProgress + b.firstTrip - (a.inProgress + a.firstTrip) || b.firstTrip - a.firstTrip)
+    : leadsPerAgent(leads, members) : [];
   const dossiers = new Map(perAgent.map((row) => [row.agentId, row]));
   const contacts = supervisor ? contactsPerAgent(reports?.items ?? [], new Date(), 14) : new Map<string, number>();
   const zones = new Set(members.flatMap((member) => member.zones));
-  const myShare = supervisor ? null : percent(leads.filter((lead) => lead.agentId === session?.identity.userId).length, perf.contacted);
+  const myShare = supervisor ? null : percent(overview?.summary?.mine.stages.contacted ?? leads.filter((lead) => lead.agentId === session?.identity.userId).length, perf.contacted);
   const goal = perf.targetGoal;
   const progress = goal ? Math.min(100, (perf.firstTrips / goal) * 100) : 0;
 

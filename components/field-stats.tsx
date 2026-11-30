@@ -26,7 +26,7 @@ function funnelBars(stages: ReturnType<typeof funnel> | { contacted: number; reg
 }
 
 /** Les chiffres de l'utilisateur connecté : ses dossiers, son objectif, ses rapports. */
-export function MyPerformance({ organizationId, capabilities, leads, target }: { organizationId: string; capabilities: Capabilities; leads: FieldLead[]; target: FieldOverview['target'] }) {
+export function MyPerformance({ organizationId, capabilities, leads, target, summary }: { organizationId: string; capabilities: Capabilities; leads: FieldLead[]; target: FieldOverview['target']; summary?: FieldOverview['summary'] }) {
   const teamView = capabilities.permissions.includes('recruits.read_team');
   const { data: session } = useSessionQuery();
   const { data: reports } = useFieldReportsQuery(organizationId, { pollingInterval: 60_000, refetchOnFocus: true });
@@ -34,8 +34,8 @@ export function MyPerformance({ organizationId, capabilities, leads, target }: {
   const mine = useMemo(() => (teamView ? leads.filter((lead) => lead.agentId === userId) : leads), [teamView, leads, userId]);
 
   const now = new Date();
-  const stages = funnel(mine);
-  const weeks = leadsPerWeek(mine, now, 8);
+  const stages = summary?.mine.stages ?? funnel(mine);
+  const weeks = summary?.mine.weeks ?? leadsPerWeek(mine, now, 8);
   const days = contactsPerDay(reports?.items ?? [], now, 14, userId);
   const contacts = days.reduce((sum, day) => sum + day.contacts, 0);
   const thisWeek = weeks.at(-1)?.count ?? 0;

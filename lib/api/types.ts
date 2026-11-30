@@ -63,6 +63,13 @@ export interface FieldOverview {
   readonly target: { readonly period: string; readonly goal: number; readonly achieved: number } | null;
   readonly zones: string[];
   readonly leads: FieldLead[];
+  readonly summary?: {
+    total: number;
+    counts: { all: number; progress: number; done: number };
+    byStatus: { status: FieldLeadStatus; count: number }[];
+    byAgent: { agentId: string; inProgress: number; firstTrip: number }[];
+    mine: { stages: { contacted: number; registered: number; kycApproved: number; readyToDrive: number; firstTrip: number }; weeks: { start: string; count: number }[] };
+  };
 }
 
 export interface FieldTeam {
