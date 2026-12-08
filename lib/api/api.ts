@@ -5,16 +5,28 @@ import type {
   ApiErrorCode,
   Capabilities,
   CreateOrganizationInput,
-  CreateFieldLeadInput,
   CreateFieldTicketInput,
+  ConversationMessage,
+  FieldAgentCard,
+  FieldRequest,
+  FieldRequestPage,
+  ReferralCandidate,
   FieldOverview,
+  FieldZoneLive,
+  FieldReferralContact,
+  FieldReferralDetail,
+  FieldReferralFilter,
+  FieldReferralPage,
+  FieldReferralTrip,
   FieldTeam,
   FieldEarnings,
+  FieldPerformance,
   FieldDailyReport,
   SaveFieldDailyReportInput,
   FieldTicket,
   FieldMember,
   MyOrganization,
+  ReferralSummary,
   SessionInfo,
 } from './types';
 import { API_ERROR_CODES } from './types';
@@ -59,8 +71,10 @@ export function errorCode(error: unknown): ApiErrorCode | 'NETWORK' | null {
 export const api = createApi({
   reducerPath: 'api',
   baseQuery,
+  // Réseau mobile instable : les écrans affichés se mettent à jour dès que la connexion revient.
+  refetchOnReconnect: true,
   // Fleet : registre réel, contrats et versements (lib/api/fleet-registry.ts, fleet-payments.ts) ; AssetCredits : lib/api/asset-credit.ts.
-  tagTypes: ['Session', 'Organizations', 'Capabilities', 'Field', 'Tickets', 'FieldReports', 'FieldEarnings', 'Fleet', 'AssetCredits'],
+  tagTypes: ['Session', 'Organizations', 'Capabilities', 'Field', 'Tickets', 'FieldReports', 'FieldEarnings', 'Messages', 'Fleet', 'AssetCredits', 'FieldCard', 'Referral'],
   endpoints: (builder) => ({
     session: builder.query<SessionInfo, void>({ query: () => 'auth/session', providesTags: ['Session'] }),
     login: builder.mutation<{ ok: true; nextPath: string }, { phone: string; pin: string }>({
@@ -104,9 +118,19 @@ export const api = createApi({
       providesTags: (_result, _error, { organizationId }) => [{ type: 'Field', id: organizationId }],
       keepUnusedDataFor: 30,
     }),
+    fieldZonesLive: builder.query<FieldZoneLive, string>({
+      query: (id) => `backend/partners/organizations/${encodeURIComponent(id)}/field/zones/live`,
+      keepUnusedDataFor: 0,
+      providesTags: (_result, _error, id) => [{ type: 'Field', id }],
+    }),
     fieldTeam: builder.query<FieldTeam, string>({
       query: (id) => `backend/partners/organizations/${encodeURIComponent(id)}/field/team`,
       providesTags: (_result, _error, id) => [{ type: 'Field', id }],
+    }),
+    fieldPerformance: builder.query<FieldPerformance, { organizationId: string; period?: string; page?: number }>({
+      query: ({ organizationId, ...params }) => ({ url: `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/performance`, params }),
+      providesTags: (_result, _error, { organizationId }) => [{ type: 'Field', id: organizationId }, { type: 'FieldReports', id: organizationId }],
+      keepUnusedDataFor: 30,
     }),
     fieldEarnings: builder.query<FieldEarnings, string>({
       query: (id) => `backend/partners/organizations/${encodeURIComponent(id)}/field/earnings`,
@@ -120,15 +144,67 @@ export const api = createApi({
       query: ({ organizationId, ...body }) => ({ url: `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/reports`, method: 'POST', body }),
       invalidatesTags: (_result, _error, input) => [{ type: 'FieldReports', id: input.organizationId }],
     }),
-    createFieldLead: builder.mutation<FieldOverview['leads'][number], CreateFieldLeadInput>({
-      query: ({ organizationId, ...body }) => ({
-        url: `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/leads`, method: 'POST', body,
-      }),
-      invalidatesTags: (_result, _error, input) => [{ type: 'Field', id: input.organizationId }],
+    // Filleuls de l'agent connecté : jamais ceux d'un collègue, même pour un superviseur.
+    fieldReferrals: builder.query<FieldReferralPage, { organizationId: string; page?: number; limit?: number; search?: string; filter?: FieldReferralFilter }>({
+      query: ({ organizationId, ...params }) => ({ url: `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/referrals`, params }),
+      providesTags: (_result, _error, { organizationId }) => [{ type: 'Field', id: organizationId }],
+      keepUnusedDataFor: 30,
+    }),
+    fieldReferral: builder.query<FieldReferralDetail, { organizationId: string; userId: string }>({
+      query: ({ organizationId, userId }) => `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/referrals/${encodeURIComponent(userId)}`,
+      providesTags: (_result, _error, { organizationId }) => [{ type: 'Field', id: organizationId }],
+    }),
+    fieldReferralTrips: builder.query<{ items: FieldReferralTrip[]; total: number; page: number; limit: number }, { organizationId: string; userId: string; page: number; limit: number }>({
+      query: ({ organizationId, userId, ...params }) => ({ url: `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/referrals/${encodeURIComponent(userId)}/trips`, params }),
+      providesTags: (_result, _error, { organizationId }) => [{ type: 'Field', id: organizationId }],
+      keepUnusedDataFor: 30,
+    }),
+    fieldCard: builder.query<FieldAgentCard, string>({
+      query: (id) => `backend/partners/organizations/${encodeURIComponent(id)}/field/card`,
+      providesTags: (_result, _error, id) => [{ type: 'FieldCard', id }],
+    }),
+    // Code et lien du programme de parrainage Zwanga : les mêmes que dans l'application mobile.
+    referralSummary: builder.query<ReferralSummary, void>({
+      query: () => 'backend/referrals/me',
+      providesTags: ['Referral'],
+    }),
+    // Photo et noms du compte Zwanga (PUT /users/me), par la route dédiée du portail (envoi multipart).
+    updateProfile: builder.mutation<{ ok: true }, FormData>({
+      query: (body) => ({ url: 'profile', method: 'PUT', body }),
+      invalidatesTags: ['FieldCard', 'Session'],
+    }),
+    // Le numéro sort du store dès la fermeture du panneau WhatsApp (dérogation au §2.2 demandée par l'utilisateur).
+    fieldReferralContact: builder.query<FieldReferralContact, { organizationId: string; userId: string }>({
+      query: ({ organizationId, userId }) => `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/referrals/${encodeURIComponent(userId)}/contact`,
+      keepUnusedDataFor: 0,
+    }),
+    // Messagerie Zwanga existante : le filleul reçoit le message dans l'application mobile.
+    openConversation: builder.mutation<{ id: string }, string>({
+      query: (userId) => ({ url: 'backend/conversations/direct', method: 'POST', body: { userId } }),
+    }),
+    conversationMessages: builder.query<{ data: ConversationMessage[] }, string>({
+      query: (id) => ({ url: `backend/conversations/${encodeURIComponent(id)}/messages/page`, params: { limit: 50 } }),
+      providesTags: (_result, _error, id) => [{ type: 'Messages', id }],
+    }),
+    sendMessage: builder.mutation<ConversationMessage, { conversationId: string; content: string }>({
+      query: ({ conversationId, content }) => ({ url: `backend/conversations/${encodeURIComponent(conversationId)}/messages`, method: 'POST', body: { content } }),
+      invalidatesTags: (_result, _error, { conversationId }) => [{ type: 'Messages', id: conversationId }],
     }),
     fieldTickets: builder.query<{ items: FieldTicket[] }, string>({
       query: (id) => `backend/partners/organizations/${encodeURIComponent(id)}/field/tickets`,
       providesTags: (_result, _error, id) => [{ type: 'Tickets', id }],
+    }),
+    fieldRequests: builder.query<FieldRequestPage, { organizationId: string; kind: FieldRequest['kind']; page?: number }>({
+      query: ({ organizationId, ...params }) => ({ url: `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/requests`, params }),
+      providesTags: (_result, _error, { organizationId }) => [{ type: 'Tickets', id: `requests:${organizationId}` }],
+    }),
+    createFieldRequest: builder.mutation<FieldRequest, { organizationId: string; kind: FieldRequest['kind']; message: string; targetUserId?: string }>({
+      query: ({ organizationId, ...body }) => ({ url: `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/requests`, method: 'POST', body }),
+      invalidatesTags: (_result, _error, { organizationId }) => [{ type: 'Tickets', id: `requests:${organizationId}` }],
+    }),
+    referralCandidates: builder.query<{ items: ReferralCandidate[]; hasMore: boolean; page: number }, { organizationId: string; search: string; page: number }>({
+      query: ({ organizationId, ...params }) => ({ url: `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/referral-candidates`, params }),
+      keepUnusedDataFor: 0,
     }),
     createFieldTicket: builder.mutation<FieldTicket, CreateFieldTicketInput>({
       query: ({ organizationId, ...body }) => ({
@@ -161,11 +237,25 @@ export const {
   useFieldOverviewQuery,
   useFieldLeadsQuery,
   useFieldTeamQuery,
+  useFieldZonesLiveQuery,
   useFieldEarningsQuery,
+  useFieldPerformanceQuery,
   useFieldReportsQuery,
   useSaveFieldReportMutation,
-  useCreateFieldLeadMutation,
+  useFieldReferralsQuery,
+  useFieldReferralQuery,
+  useFieldReferralTripsQuery,
+  useFieldReferralContactQuery,
+  useFieldCardQuery,
+  useReferralSummaryQuery,
+  useUpdateProfileMutation,
+  useOpenConversationMutation,
+  useConversationMessagesQuery,
+  useSendMessageMutation,
   useFieldTicketsQuery,
+  useFieldRequestsQuery,
+  useCreateFieldRequestMutation,
+  useReferralCandidatesQuery,
   useCreateFieldTicketMutation,
   useFieldMembersQuery,
 } = api;

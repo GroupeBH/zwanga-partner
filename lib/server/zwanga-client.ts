@@ -1,7 +1,8 @@
 import 'server-only';
 import { createHash, randomUUID } from 'crypto';
-import type { PartnerIdentity } from '@/lib/api/types';
+import type { PartnerIdentity, PublicFieldAgentCard } from '@/lib/api/types';
 import { serverConfig } from './config';
+import { mockProfile } from './mock/profile-mock';
 import type { SessionTokens } from './session';
 
 export type LoginFailure = 'INVALID_CREDENTIALS' | 'TOO_MANY_ATTEMPTS' | 'BACKEND_UNAVAILABLE';
@@ -27,7 +28,8 @@ async function call(path: string, init: RequestInit = {}): Promise<Response> {
       ...init,
       cache: 'no-store',
       signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...init.headers },
+      // Un FormData fixe lui-même son Content-Type (multipart avec sa frontière).
+      headers: { Accept: 'application/json', ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...init.headers },
     });
   } catch {
     throw new BackendUnavailableError('zwanga-backend injoignable');
@@ -51,7 +53,9 @@ function demoUserId(phone: string): string {
 
 function demoIdentity(token: string): PartnerIdentity | null {
   const userId = token.startsWith('demo-at.') ? token.slice('demo-at.'.length) : '';
-  return UUID.test(userId) ? { userId, firstName: 'Compte', lastName: 'Démo', isPhoneVerified: true } : null;
+  if (!UUID.test(userId)) return null;
+  const { firstName, lastName } = mockProfile(userId);
+  return { userId, firstName, lastName, isPhoneVerified: true };
 }
 
 // --- Connexion ---------------------------------------------------------------------------
@@ -153,4 +157,23 @@ export async function fetchIdentity(accessToken: string): Promise<PartnerIdentit
 /** Appel brut vers zwanga-backend pour le relais (chemins déjà filtrés par proxy-rules). */
 export function forward(path: string, init: RequestInit): Promise<Response> {
   return call(`/${path}`, init);
+}
+
+/** Après une modification du profil : la prochaine requête relit /users/me au lieu du cache. */
+export function forgetIdentity(accessToken: string): void {
+  identityCache.delete(fingerprint(accessToken));
+}
+
+/** PUT /users/me en multipart (photo, prénom, nom). Le corps est déjà filtré par la route du portail. */
+export function updateProfile(accessToken: string, form: FormData): Promise<Response> {
+  return call('/users/me', { method: 'PUT', body: form, headers: { Authorization: `Bearer ${accessToken}` } });
+}
+
+/** Vérification publique d'une carte d'agent : null = carte inconnue ou plus valide. */
+export async function fetchPublicFieldAgent(cardId: string): Promise<PublicFieldAgentCard | null> {
+  if (!UUID.test(cardId)) return null;
+  const response = await call(`/public/field-agents/${cardId}`);
+  if (response.status === 404 || response.status === 400) return null;
+  if (!response.ok) throw new BackendUnavailableError(`/public/field-agents a répondu ${response.status}`);
+  return (await response.json()) as PublicFieldAgentCard;
 }

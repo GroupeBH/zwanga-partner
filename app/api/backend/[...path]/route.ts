@@ -13,15 +13,15 @@ const MAX_BODY_BYTES = 1_000_000;
 
 /**
  * Relais navigateur → zwanga-backend. Le navigateur ne voit jamais le jeton : il est lu dans le
- * cookie httpOnly et ajouté ici. Seuls les chemins /partners/* passent (proxy-rules).
+ * cookie httpOnly et ajouté ici. Seuls les chemins de proxy-rules passent.
  */
 async function handle(request: Request, context: Context): Promise<Response> {
   if (!isTrustedMutation(request)) return apiError(403, 'CSRF_REJECTED', 'Requête refusée');
 
-  const path = normalizeBackendPath((await context.params).path);
+  const method = request.method.toUpperCase();
+  const path = normalizeBackendPath((await context.params).path, method);
   if (!path) return apiError(404, 'NOT_FOUND', 'Ressource inconnue');
 
-  const method = request.method.toUpperCase();
   const rawBody = method === 'GET' || method === 'HEAD' ? undefined : await request.text();
   if (rawBody && rawBody.length > MAX_BODY_BYTES) return apiError(413, 'VALIDATION_FAILED', 'Requête trop volumineuse');
 
@@ -34,14 +34,14 @@ async function handle(request: Request, context: Context): Promise<Response> {
     }
 
     let response: NextResponse;
-    if (serverConfig.partnersApiMock && path.startsWith('partners')) {
+    if (serverConfig.partnersApiMock) {
       let body: unknown;
       try {
         body = rawBody ? JSON.parse(rawBody) : undefined;
       } catch {
         return apiError(400, 'VALIDATION_FAILED', 'JSON invalide');
       }
-      const result = handlePartnersMock(method, path.slice('partners'.length).replace(/^\//, '') + new URL(request.url).search, session.identity, body);
+      const result = handlePartnersMock(method, path.replace(/^partners\/?/, '') + new URL(request.url).search, session.identity, body);
       response = NextResponse.json(result.body, { status: result.status });
     } else {
       const search = new URL(request.url).search;

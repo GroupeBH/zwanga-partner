@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Capabilities, MyOrganization, PartnerIdentity } from '@/lib/api/types';
-import { handlePartnersMock, MockStore } from './partners-mock';
+import type { Capabilities, FieldAgentCard, MyOrganization, PartnerIdentity } from '@/lib/api/types';
+import { handlePartnersMock, MockStore, verifyMockCard } from './partners-mock';
+import { mockProfile } from './profile-mock';
 
 const alice: PartnerIdentity = { userId: '11111111-1111-4111-8111-111111111111', firstName: 'Alice', lastName: null, isPhoneVerified: true };
 const bob: PartnerIdentity = { userId: '22222222-2222-4222-8222-222222222222', firstName: 'Bob', lastName: null, isPhoneVerified: true };
@@ -31,6 +32,17 @@ describe('partners API simulation', () => {
     const org = create(alice, ['AFFILIATE']);
     expect(org).toMatchObject({ status: 'PROSPECT', roles: ['ORG_ADMIN'], partnerTypes: [{ type: 'AFFILIATE', status: 'REQUESTED' }] });
     expect(call(alice, 'GET', 'me/organizations').body).toEqual({ items: [org] });
+  });
+
+  it('serves monthly performance only to field members and validates periods', () => {
+    const org = createField();
+    const path = `organizations/${org.id}/field/performance`;
+    const response = call(alice, 'GET', path);
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ timezone: 'Africa/Kinshasa', bonus: null, ranking: { total: 1, page: 1 } });
+    expect(call(bob, 'GET', path).status).toBe(403);
+    expect(call(alice, 'GET', `${path}?period=2026-13`).status).toBe(400);
+    expect(call(alice, 'GET', `${path}?period=2099-12`).status).toBe(400);
   });
 
   it('refuses categories outside the MVP and duplicates', () => {
@@ -106,6 +118,96 @@ describe('partners API simulation', () => {
     expect((call(alice, 'GET', `${base}/tickets`).body as { items: unknown[] }).items).toHaveLength(1);
   });
 
+  it('shows each agent their own referrals, trips and conversation only', () => {
+    const org = createField();
+    const base = `organizations/${org.id}/field/referrals`;
+    store.organizations.get(org.id)!.members.push({ userId: bob.userId, status: 'ACTIVE', roles: ['FIELD_AGENT'] });
+    const drivers = call(alice, 'GET', `${base}?filter=drivers&limit=2`).body as { items: { userId: string; confirmedDriver: boolean }[]; total: number; counts: object };
+    expect(drivers.items).toHaveLength(2);
+    expect(drivers.items.every((item) => item.confirmedDriver)).toBe(true);
+    expect(drivers).toMatchObject({ total: 3, counts: { all: 6, drivers: 3, progress: 2 } });
+    const [first] = drivers.items;
+    expect(call(alice, 'GET', `${base}/${first.userId}/trips?page=2&limit=10`).body).toMatchObject({ total: 14, page: 2 });
+    expect(JSON.stringify(call(alice, 'GET', `${base}/${first.userId}`).body)).not.toContain('phone');
+    expect(call(bob, 'GET', `${base}/${first.userId}`).status).toBe(404);
+    expect(call(alice, 'GET', `${base}/${first.userId}/contact`).body).toEqual({ whatsappNumber: expect.stringMatching(/^2430{6}\d{3}$/) });
+    expect(call(bob, 'GET', `${base}/${first.userId}/contact`).status).toBe(404);
+    const passenger = (call(alice, 'GET', `${base}?search=christian`).body as { items: { userId: string }[] }).items[0];
+    expect(call(alice, 'GET', `${base}/${passenger.userId}/contact`).status).toBe(404);
+
+    const { id } = call(alice, 'POST', 'conversations/direct', { userId: first.userId }).body as { id: string };
+    expect(call(alice, 'POST', 'conversations/direct', { userId: first.userId }).body).toEqual({ id });
+    expect(call(alice, 'POST', `conversations/${id}/messages`, { content: 'Bonjour' }).status).toBe(201);
+    expect(call(alice, 'GET', `conversations/${id}/messages/page?limit=50`).body).toMatchObject({ data: [{ content: 'Bonjour', senderId: alice.userId }] });
+    expect(call(bob, 'GET', `conversations/${id}/messages/page`).status).toBe(404);
+  });
+
+  it('issues only an admin-prepared card, independently from personal profile changes', () => {
+    const org = createField();
+    store.organizations.get(org.id)!.members[0].roles = ['FIELD_AGENT'];
+    Object.assign(mockProfile(alice.userId), { firstName: 'Alice', lastName: 'Kanku', photo: null, identityStatus: 'pending' });
+    const card = () => call(alice, 'GET', `organizations/${org.id}/field/card`).body as FieldAgentCard;
+    expect(card()).toMatchObject({ valid: false, cardId: null, issuanceStatus: 'DRAFT', requirements: { photo: false, names: false, identity: false }, namesLocked: false, role: 'FIELD_AGENT' });
+
+    mockProfile(alice.userId).photo = 'data:image/jpeg;base64,AAAA';
+    expect(call(alice, 'POST', '__mock/identity', { status: 'approved' }).status).toBe(200);
+    expect(card().valid).toBe(false);
+    store.organizations.get(org.id)!.members[0].agentCard = { firstName: 'Alice', lastName: 'Kanku', photo: 'data:image/jpeg;base64,AAAA', status: 'ACTIVE', updatedAt: new Date().toISOString() };
+    Object.assign(mockProfile(alice.userId), { firstName: 'Profil personnel', photo: null });
+    const issued = card();
+    expect(issued).toMatchObject({ valid: true, namesLocked: true, organization: 'Équipe terrain Zwanga' });
+    expect(issued.cardId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(verifyMockCard(issued.cardId!, store)).toEqual({ firstName: 'Alice', lastNameInitial: 'K.', photoUrl: 'data:image/jpeg;base64,AAAA', organization: 'Équipe terrain Zwanga', role: 'FIELD_AGENT', memberSince: expect.any(String) });
+    expect(JSON.stringify(verifyMockCard(issued.cardId!, store))).not.toContain('Kanku');
+    expect(call(bob, 'GET', `organizations/${org.id}/field/card`).status).toBe(403);
+
+    for (const status of ['not_started', 'pending', 'rejected'] as const) {
+      mockProfile(alice.userId).identityStatus = status;
+      expect(card().valid).toBe(true);
+      expect(verifyMockCard(issued.cardId!, store)).not.toBeNull();
+    }
+
+    store.organizations.get(org.id)!.status = 'SUSPENDED';
+    expect(verifyMockCard(issued.cardId!, store)).toBeNull();
+    expect(card()).toMatchObject({ valid: false, cardId: null, organizationActive: false });
+    store.organizations.get(org.id)!.status = 'ACTIVE';
+    store.organizations.get(org.id)!.members[0].status = 'REMOVED';
+    expect(verifyMockCard(issued.cardId!, store)).toBeNull();
+    expect(verifyMockCard('00000000-0000-4000-8000-000000000000', store)).toBeNull();
+    expect(call(alice, 'POST', '__mock/identity', { status: 'unknown' }).status).toBe(400);
+  });
+
+  it('gives each user a stable referral code and share link', () => {
+    const first = call(alice, 'GET', 'referrals/me').body as { code: string; shareLink: string };
+    expect(first.code).toMatch(/^ZWG[0-9A-F]{6}$/);
+    expect(first.shareLink).toMatch(/^https:\/\/zwanga\.app\/register\?/);
+    expect(call(alice, 'GET', 'referrals/me').body).toEqual(first);
+    expect((call(bob, 'GET', 'referrals/me').body as { code: string }).code).not.toBe(first.code);
+  });
+
+  it('keeps correction requests pending and deduplicates a repeated submission', () => {
+    const org = createField();
+    const path = `organizations/${org.id}/field/requests`;
+    const input = { kind: 'CARD_CHANGE', message: 'Merci de corriger mon nom sur la carte.' };
+    const first = call(alice, 'POST', path, input);
+    expect(first.status).toBe(201);
+    expect(call(alice, 'POST', path, input).body).toEqual(first.body);
+    expect(call(alice, 'GET', `${path}?kind=CARD_CHANGE`).body).toMatchObject({ items: [{ status: 'PENDING', message: input.message }] });
+    expect(call(bob, 'GET', path).status).toBe(403);
+    expect(call(alice, 'PUT', path, { status: 'APPROVED' }).status).toBe(404);
+  });
+
+  it('searches by name and postnom, then submits a claim without attaching it', () => {
+    const org = createField();
+    const path = `organizations/${org.id}/field`;
+    expect(call(alice, 'GET', `${path}/referral-candidates?search=Kabeya`).status).toBe(400);
+    const result = call(alice, 'GET', `${path}/referral-candidates?search=kabeya%20mbuyi`).body as { items: { userId: string }[] };
+    expect(result.items).toHaveLength(1);
+    const input = { kind: 'REFERRAL_CLAIM', targetUserId: result.items[0].userId, message: 'J’ai accompagné cette personne à Gombe.' };
+    expect(call(alice, 'POST', `${path}/requests`, input).body).toMatchObject({ status: 'PENDING', targetLastName: 'Kabeya Mbuyi' });
+    expect(call(alice, 'POST', `${path}/requests`, { ...input, targetUserId: alice.userId }).status).toBe(400);
+  });
+
   it('does not let partner members create or remove agents', () => {
     const org = createField();
     const base = `organizations/${org.id}/field`;
@@ -123,5 +225,8 @@ describe('partners API simulation', () => {
     expect(call(alice, 'GET', `${base}/tickets`).status).toBe(200);
     expect(call(alice, 'POST', `${base}/leads`, { firstName: 'Paul', lastName: 'Ilunga', phone: '0898765432', city: 'Goma' }).status).toBe(403);
     expect(call(alice, 'POST', `${base}/tickets`, { subject: 'Problème conducteur', message: 'Le dossier ne progresse pas.', category: 'DRIVER' }).status).toBe(403);
+    const [referral] = (call(alice, 'GET', `${base}/referrals`).body as { items: { userId: string }[] }).items;
+    expect(call(alice, 'GET', `${base}/referrals/${referral.userId}`).status).toBe(200);
+    expect(call(alice, 'GET', `${base}/referrals/${referral.userId}/contact`).status).toBe(403);
   });
 });

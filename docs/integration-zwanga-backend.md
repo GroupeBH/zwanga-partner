@@ -19,7 +19,7 @@ Zwanga Hub Partner est un frontend Next.js. Les modules partenaires (§12.1 : Pa
 
 Le navigateur n'appelle jamais le backend directement. Les route handlers Next.js :
 - gardent les jetons en cookies `httpOnly` ;
-- relaient uniquement les chemins `/partners/*` (liste blanche) ;
+- relaient uniquement les chemins `/partners/*` et quatre routes de messagerie (liste blanche, `lib/server/proxy-rules.ts`) ;
 - avec `PARTNERS_API_MOCK=true`, simulent ces endpoints pour la démonstration locale.
 
 ## Parcours terrain disponible
@@ -29,7 +29,8 @@ La migration `1780000115000-PartnerFieldOperations` crée les organisations, mem
 | Usage | Endpoint `/api/v1/partners` |
 |---|---|
 | Espaces et droits | `GET /me/organizations`, `POST /organizations`, `GET /organizations/:id/capabilities` |
-| Conducteurs et progression | `GET /organizations/:id/field/overview`, `POST /organizations/:id/field/leads` |
+| Filleuls de l'agent connecté | `GET /organizations/:id/field/referrals`, `GET …/referrals/:userId`, `GET …/referrals/:userId/trips` |
+| Objectif, et dossiers déjà ouverts par l'équipe (superviseurs, lecture seule) | `GET /organizations/:id/field/overview`, `GET /organizations/:id/field/leads` |
 | Équipe | `GET /organizations/:id/field/members` (lecture pour les superviseurs) |
 | Signalements | `GET /organizations/:id/field/tickets`, `POST /organizations/:id/field/tickets` |
 | Opérations Zwanga | `GET /admin/organizations`, `POST /admin/field/organizations`, `GET /admin/organizations/:id/members?period=YYYY-MM` (avec objectif du mois), `POST /admin/organizations/:id/field/agents`, `DELETE /admin/organizations/:id/field/agents/:userId`, `PUT /admin/organizations/:id/field/targets/:agentId` (rôle admin) |
@@ -37,6 +38,48 @@ La migration `1780000115000-PartnerFieldOperations` crée les organisations, mem
 Un administrateur Zwanga crée l'équipe et les comptes agents depuis `zwanga-admin` (`/terrain-agents`). Pour un compte nouveau, il renseigne un PIN initial à 4 chiffres ; pour un compte Zwanga existant, son PIN reste le même. L'agent se connecte au portail partenaire avec son téléphone et son PIN. Ni l'agent ni le superviseur ne peuvent créer ou retirer des agents. L'objectif mensuel est attribué par l'administrateur avec `{ "period": "2026-11", "goal": 10 }`. Sans objectif attribué, le portail affiche « À définir ».
 
 Le statut conducteur est lu depuis le compte Zwanga, la vérification d'identité, les véhicules et le premier trajet terminé. La correspondance se fait par numéro de téléphone congolais, dans ses formats acceptés par Zwanga. Les agents ne peuvent pas modifier ce statut. Les tickets terrain utilisent le service de support existant et restent rattachés à l'organisation.
+
+### Filleuls des agents terrain (3 décembre 2026)
+
+Un agent n'ajoute plus de conducteur à la main. La rubrique « Mes filleuls » (`/terrain`) affiche ses filleuls directs, conducteurs confirmés d'abord. La fiche `/terrain/:userId` montre le statut, les détails, les gains rapportés et les trajets.
+
+- **Déploiement.** Les quatre routes `field/referrals` sont implémentées dans `zwanga-backend` (`src/partners/field-referrals.*`), sans migration. Déployer le backend avant le portail : d'ici là, la liste indique qu'une mise à jour du serveur est attendue.
+- **Conducteur confirmé.** Compte conducteur actif, identité approuvée et véhicule actif : le même calcul que l'application (`users/profile-state.ts`).
+- **Accès.** Chacun ne voit que ses propres filleuls, y compris un superviseur. Le filleul d'un autre agent renvoie 404.
+- **Vie privée (§2.2).** Prénom et initiale seulement, jamais le téléphone dans la liste ni la fiche. Les trajets privés n'affichent ni départ ni arrivée. Les déplacements d'un filleul passager ne sont pas exposés.
+- **Contact.** Deux canaux depuis la fiche :
+  - **WhatsApp**, ajouté à la demande de l'utilisateur le 3 décembre 2026. C'est une dérogation assumée au §2.2 : le lien `wa.me` contient le numéro, que l'agent verra dans WhatsApp. `GET …/field/referrals/:userId/contact` renvoie `{ whatsappNumber }` seulement au clic, jamais dans la liste. Il exige une organisation active et un compte non restreint, est limité à 20 lectures par minute, et chaque lecture est journalisée sans le numéro. Le portail n'affiche pas le numéro et l'oublie à la fermeture du panneau. Sans numéro exploitable, il propose la messagerie Zwanga.
+  - **Messagerie Zwanga** existante : `POST /conversations/direct`, `GET /conversations/:id/messages/page`, `POST /conversations/:id/messages`. Le numéro reste privé.
+- **Gains.** Le programme rémunère les abonnements payés par le filleul et ses réservations payées comme passager. Les trajets qu'il conduit ne rapportent rien au parrain.
+- **Objectif mensuel.** Le premier trajet d'un filleul compte, pour l'agent comme pour l'équipe. Un conducteur déjà démarché par l'équipe n'est compté qu'une fois.
+- **Signalement.** Le ticket n'a pas de champ « filleul » : son prénom et son identifiant sont ajoutés au message.
+
+Reste à décider : `POST …/field/leads` existe toujours côté backend, sans écran dans le portail. Sur « Mon équipe », les étapes « Démarchés » à « Prêts à conduire » portent encore sur les anciens dossiers.
+
+### Cartes professionnelles et lien de parrainage (mise à jour du 8 décembre 2026)
+
+- **Carte gérée par l’admin.** Dans l’administration, « Agents de terrain → Cartes d’agent » permet de préparer la photo, le prénom, le nom / postnom, d’enregistrer un brouillon, d’activer ou de désactiver la carte. Le rôle et l’équipe proviennent de l’affectation. Ces informations sont enregistrées sur l’adhésion et sont indépendantes du profil personnel : un changement de photo ou de nom depuis l’application ne modifie pas la carte. L’admin peut activer la carte sans vérification d’identité KYC. La photo, les noms, le compte et l’équipe actifs restent nécessaires ; `pending_kyc` ne constitue pas une suspension du compte. L’enregistrement réussi ferme la fenêtre. Les photos sont obligatoirement envoyées dans le bucket S3 privé configuré par `AWS_S3_BUCKET_NAME`, puis affichées via une URL HTTPS signée renouvelée à la lecture. Un stockage S3 indisponible laisse la carte inchangée et affiche une erreur.
+- **Consultation par l’agent.** `/carte` est en lecture seule : aperçu, statut, présentation en plein écran, partage et copie du lien de vérification. Le statut est actualisé toutes les 30 secondes et au retour sur la page ; le QR et le plein écran sont masqués après une erreur ou une déconnexion. L’agent peut envoyer une demande de modification et consulter la réponse de l’admin.
+- **Intitulé du badge.** Le bandeau affiche le poste : « Agent de terrain », « Superviseur terrain » ou « Chauffeur », sans mention « Carte d’agent ».
+- **Photos S3.** Le préfixe des cartes terrain et chauffeur est `agents-profiles/` dans `medias-zwanga` (région `eu-central-1`). Le préfixe `profiles/` reste réservé aux photos personnelles. Le bucket et les accès AWS doivent être configurés aussi pour l’API locale ; aucune photo de carte ne doit être enregistrée en repli sur le disque local.
+- **QR de vérification.** Le QR ouvre `/verifier/:cardId`, une page publique sans connexion et non indexée. Elle affiche « Agent Zwanga vérifié » avec la photo, le prénom, l'initiale du nom, le rôle et l'équipe, ou « Carte non valide ». Routes backend (`src/partners/field-agent-card.*`, sans migration) :
+  - `GET …/field/card` pour l'agent ;
+  - `GET /public/field-agents/:cardId` pour la page publique ;
+  - `GET/PUT /partners/admin/organizations/:id/field/agents/:agentId/card` pour l’admin (`PUT` multipart : `firstName`, `lastName`, `status`, `photo` facultative ; JPEG, PNG ou WebP, 5 Mo maximum).
+
+  L'identifiant de carte est l'UUID d'adhésion. La carte cesse d'être valide dès que l'adhésion, l'organisation ou le compte ne sont plus actifs, ou que l’admin désactive la carte. Le QR confirme la carte délivrée par l’admin et l’affectation terrain.
+- **Profil personnel.** L’ancien relais `PUT /api/profile` reste une modification du compte personnel et n’est plus utilisé par l’écran de carte. Il ne peut pas modifier les champs de la carte, qui sont réservés aux routes admin.
+- **Lien de parrainage.** La page « Parrainage » affiche le code et le lien de `GET /referrals/me` (relais en lecture seule). Elle permet de copier, partager (partage natif, ou WhatsApp sur ordinateur), faire scanner le QR en plein écran ou l'enregistrer en image PNG.
+- **Carte chauffeur sur mobile.** L’admin prépare la carte dans « Utilisateurs → Fiche chauffeur → Carte professionnelle ». Le chauffeur la consulte dans l’application Zwanga, « Profil → Ma carte professionnelle ». Routes : `GET/PUT /admin/users/:userId/professional-card`, `GET /users/me/professional-card` (titulaire connecté) et `GET /public/professional-cards/:cardId` (JSON ou page HTML de vérification du QR). Les données sont séparées du profil personnel, les photos utilisent le même préfixe S3. L’activation exige noms, photo et compte chauffeur actif, sans KYC. Le mobile masque le QR hors connexion, pendant une lecture en cours ou après une révocation.
+- **Migration et déploiement.** Appliquer `1780000158000-FieldCardsAndRequests` et `1780000159000-DriverProfessionalCards` avant le nouveau backend, puis mettre à jour l’admin, le portail et l’application mobile. Les anciennes cartes terrain calculées automatiquement depuis le profil deviennent des brouillons : l’admin doit les préparer et les activer explicitement. Ces deux migrations sont appliquées à la base locale de développement ; aucune migration de production ni aucun déploiement cloud n’a été effectué.
+
+### Demandes de correction et de rattachement (8 décembre 2026)
+
+- L’agent utilise `GET/POST /partners/organizations/:id/field/requests` : types `CARD_CHANGE` et `REFERRAL_CLAIM`, message de 10 à 1 500 caractères et `targetUserId` uniquement pour un filleul. Historique paginé de ses propres demandes, y compris pour un superviseur. Une demande identique en attente n’est pas créée deux fois.
+- L’envoi et l’approbation d’une demande acceptent les comptes agents `active` ou `pending_kyc` avec `isActive=true` : le KYC n’est pas requis pour ces demandes. L’affectation et l’équipe terrain doivent rester actives ; les comptes suspendus ou désactivés restent refusés. Régression HTTP/PostgreSQL : recherche, création sans doublon, historique puis rattachement par l’admin pour un agent et un superviseur `pending_kyc`, ainsi que correction de carte et refus des comptes/équipes inactifs.
+- « Réclamer un filleul » recherche un compte via `GET …/field/referral-candidates?search=…&page=…`. Au moins deux mots de deux caractères, recherche sur les champs de noms existants (`firstName`, `lastName`, ce dernier peut contenir le postnom), 20 résultats par page, noms complets et date d’inscription pour distinguer les homonymes, aucun téléphone ni coordonnées. Seuls les comptes actifs, sans parrain et autres que l’agent sont proposés. Limite : 15 recherches par minute.
+- L’administration traite les demandes dans « Agents de terrain → Demandes » avec `GET /partners/admin/organizations/:id/field/requests` et `PUT …/requests/:requestId` (`status: APPROVED | REJECTED`, `note` de 10 à 300 caractères). L’auteur de la décision, sa date et sa réponse sont conservés. Une correction de carte ne peut être marquée traitée qu’après une sauvegarde admin postérieure à la demande.
+- L’approbation d’un filleul appelle le service de parrainage existant dans **la même transaction** que la décision : pas d’auto-parrainage, de boucle, de remplacement d’un parrain existant ni de bonus à l’inscription. Deux agents peuvent réclamer un compte ; une seule attribution peut réussir. Une demande perdante reste à examiner et peut être refusée avec une explication. L’agent voit le rattachement dans sa liste de filleuls à son prochain rafraîchissement.
 
 ## Points d'attention découverts
 
@@ -161,3 +204,38 @@ Trois fonctions de cette proposition restent à re-spécifier avec le backend, e
 - **Pièces des véhicules** (§2.4) : carte rose, assurance, contrôle technique et autorisation de transport, avec leurs échéances.
 - **Trajets et revenus par véhicule** (§4.3) : brut, commission, part du conducteur.
 - **Carte en direct** (§4.2) : seulement pendant une affectation active et avec l'accord du conducteur, consultations journalisées, historique de 30 jours au plus. En production, elle nécessite un fournisseur de tuiles sous contrat.
+
+
+### Zones terrain géographiques (8 décembre 2026)
+
+L’administration affecte un centre géographique à chaque agent dans **Agents terrain → Zones**. Le rayon est fixé à **5 000 mètres** par le backend. Les anciens noms de quartiers restent lisibles ; ils ne deviennent pas des zones géographiques sans choix d’un point.
+
+- `PUT /partners/admin/organizations/:id/field/agents/:agentId/zones` : `{ zones: ["Gombe"], coverage: { latitude: -4.325, longitude: 15.322 } }`. `coverage: null` retire le périmètre. L’écriture reste réservée aux administrateurs Zwanga.
+- `GET /partners/organizations/:id/field/zones/live` : `{ coverage, zones, drivers, generatedAt, maxAgeSeconds: 120 }`. Chaque conducteur comporte `userId`, `firstName`, `lastNameInitial`, `latitude`, `longitude`, `recordedAt`.
+- Le suivi exige une adhésion terrain et une organisation actives. Il renvoie tous les filleuls conducteurs de l’utilisateur dans sa zone, sans pagination, même pour un superviseur. Les collègues et leurs filleuls ne sont pas inclus.
+- Les positions viennent de la découverte et des trajets en cours : la plus récente est sélectionnée avant le test PostGIS `ST_DWithin(..., 5000)`. Les positions de plus de deux minutes, les comptes restreints et les conducteurs ayant désactivé le partage sont exclus.
+- Le portail interroge toutes les **5 secondes**, suspend les appels en arrière-plan et reprend au retour du réseau ou du focus. Les marqueurs sont masqués après une erreur, hors connexion ou après 15 secondes sans réponse fraîche. Il s’agit d’une actualisation périodique, pas d’un flux WebSocket.
+- Migration backend requise : `1780000157000-FieldCoverage` (colonne nullable `partner_members.coverage`, validation du rayon et des coordonnées). Aucune migration ni mise en production n’est exécutée par cette modification.
+- La carte utilise Leaflet et les tuiles OpenStreetMap, avec attribution. Le mode simulation retourne une zone vide et aucune position GPS fictive.
+
+### Gains mensuels, classement global et bonus terrain (8 décembre 2026)
+
+L’accueil des `FIELD_AGENT` et `FIELD_SUPERVISOR` affiche les commissions du mois à ce jour, leur part validée/en attente, les conducteurs inscrits, les conducteurs avec trajet, les trajets des filleuls et les contacts déclarés dans l’équipe. Le sélecteur de mois donne accès aux anciens mois ; le graphique et le tableau couvrent les douze mois se terminant au mois consulté. Actualisation toutes les 60 secondes et au retour au premier plan.
+
+| Route backend | Usage |
+| --- | --- |
+| `GET /partners/organizations/:id/field/performance?period=YYYY-MM&page=1` | Gains privés de l’agent connecté, historique et classement global paginé par 20 agents |
+| `GET /partners/admin/field/performance?period=YYYY-MM&page=1` | Classement global, premier et bonus déjà attribué ; admin uniquement |
+| `POST /partners/admin/field/performance/bonus` | `{ period, userId, amountTokens, note }`, montant positif à deux décimales, message de 10 à 500 caractères ; admin uniquement |
+
+Règles retenues avec le propriétaire du produit :
+
+- Les mois suivent **Africa/Kinshasa (UTC+1)**. Le mois courant s’arrête à l’instant de lecture ; les mois futurs sont refusés.
+- Les gains sont les `referral_rewards` enregistrés pendant le mois (`createdAt`) pour les filleuls ayant le rôle conducteur. `pending` et `available` sont inclus, `reversed` exclus et affichés séparément. Ce cumul ne dépend pas du solde ni des retraits. Les montants d’origine sont ventilés par devise, jamais additionnés entre devises. Une suspension ultérieure du conducteur ne supprime pas ses commissions historiques.
+- Le classement réunit tous les agents/superviseurs actifs des équipes terrain actives. Une personne présente dans plusieurs équipes ne compte qu’une fois. Son score compte ses filleuls conducteurs dont le compte a été **créé pendant le mois** (`users.createdAt`), avec compte actif (`active` ou `pending_kyc`, `isActive=true`). Le premier trajet n’est pas requis pour le score.
+- À égalité : nombre de ces conducteurs ayant terminé un trajet avant la fin de la période, puis date du dernier conducteur inscrit (score atteint le plus tôt), puis ancienneté de l’agent et identifiant pour un ordre déterministe. Zéro conducteur signifie non classé et non éligible au bonus.
+- Les statistiques de contacts concernent l’équipe ouverte. Les gains, conducteurs et classements concernent l’agent dans toutes ses équipes. Le classement partenaire montre les prénoms/initiales et scores des collègues, aucun gain ni contact personnel.
+- L’admin choisit le montant du **seul bonus du meilleur agent**, après clôture du mois, dans **Agents de terrain → Classement et bonus**. Les PTS correspondent aux jetons du portefeuille de parrainage. Le crédit disponible, son écriture de journal et l’attribution mensuelle sont dans la même transaction ; verrou mensuel et contraintes uniques empêchent les doubles crédits. Une répétition identique est idempotente, une attribution différente pour le même mois est refusée.
+- Les rattachements tardifs ou changements d’éligibilité peuvent recalculer un ancien classement. Le gagnant, son score et le montant d’un bonus déjà attribué restent figés. Le bonus figure dans le mois récompensé, avec sa date réelle de crédit, séparément des commissions. Aucun montant ni gagnant définitif n’est annoncé avant attribution.
+
+Migration backend : **`1780000160000-FieldPerformanceBonuses`** (`partner_field_bonuses`, index de lecture et unicité du journal). Appliquée uniquement sur PostgreSQL local pour la recette ; aucune migration en production. Vérifications : tests HTTP/PostgreSQL isolés des mois, gains, classement et crédit concurrent/rollback ; tests du portail ; TypeScript backend/admin et build portail ; parcours Chrome mobile et ordinateur avec API simulée (aucun bonus réel crédité).

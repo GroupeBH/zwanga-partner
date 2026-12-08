@@ -11,6 +11,27 @@ describe('normalizeBackendPath', () => {
     expect(normalizeBackendPath(['auth', 'login'])).toBeNull();
   });
 
+  it('opens only the messaging routes needed to write to a referral', () => {
+    const id = '22222222-2222-4222-8222-222222222222';
+    expect(normalizeBackendPath(['conversations', 'direct'], 'POST')).toBe('conversations/direct');
+    expect(normalizeBackendPath(['conversations', id, 'messages'], 'POST')).toBe(`conversations/${id}/messages`);
+    expect(normalizeBackendPath(['conversations', id, 'messages', 'page'], 'GET')).toBe(`conversations/${id}/messages/page`);
+    expect(normalizeBackendPath(['conversations'], 'GET')).toBeNull();
+    expect(normalizeBackendPath(['conversations', 'direct'], 'GET')).toBeNull();
+    expect(normalizeBackendPath(['conversations', id], 'DELETE')).toBeNull();
+    expect(normalizeBackendPath(['conversations', id, 'participants'], 'POST')).toBeNull();
+    expect(normalizeBackendPath(['conversations', 'messages', id], 'DELETE')).toBeNull();
+  });
+
+  it('reads the referral link but never writes the account through the relay', () => {
+    expect(normalizeBackendPath(['referrals', 'me'], 'GET')).toBe('referrals/me');
+    expect(normalizeBackendPath(['referrals', 'me'], 'POST')).toBeNull();
+    expect(normalizeBackendPath(['referrals', 'me', 'withdrawals'], 'POST')).toBeNull();
+    // Photo et noms passent par /api/profile, qui filtre les champs (jamais le téléphone).
+    expect(normalizeBackendPath(['users', 'me'], 'PUT')).toBeNull();
+    expect(normalizeBackendPath(['users', 'me'], 'GET')).toBeNull();
+  });
+
   it('rejects traversal and encoded separators', () => {
     expect(normalizeBackendPath(['partners', '..', 'admin'])).toBeNull();
     expect(normalizeBackendPath(['partners', '%2e%2e'])).toBeNull();

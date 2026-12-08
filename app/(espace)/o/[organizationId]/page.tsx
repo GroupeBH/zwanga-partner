@@ -18,6 +18,7 @@ import type { MessageKey } from '@/lib/i18n';
 import type { Permission } from '@/lib/domain/catalog';
 import { canOpen, isRegistryFleet, type Section } from '@/lib/navigation';
 import { RegistryDashboard } from '@/components/registry-dashboard';
+import { FieldPerformanceDashboard } from '@/components/field-performance';
 
 const SUMMARY_CARDS: { label: MessageKey; anyOf: Permission[]; icon: LucideIcon }[] = [
   { label: 'dashboard.earnings', anyOf: ['earnings.read'], icon: Wallet },
@@ -26,7 +27,7 @@ const SUMMARY_CARDS: { label: MessageKey; anyOf: Permission[]; icon: LucideIcon 
 ];
 
 const FIELD_SHORTCUTS: { section: Section; title: string; text: string; icon: LucideIcon }[] = [
-  { section: 'terrain', title: 'Suivi des conducteurs', text: 'Vos démarchés, votre objectif et vos statistiques.', icon: Route },
+  { section: 'terrain', title: 'Mes filleuls', text: 'Vos filleuls conducteurs, leurs trajets et vos gains.', icon: Route },
   { section: 'rapports', title: 'Rapport du jour', text: 'Déclarez vos contacts et vos difficultés.', icon: ClipboardList },
   { section: 'equipe', title: 'Mon équipe', text: 'Objectif collectif et performance des membres.', icon: Users },
   { section: 'zones', title: 'Zones affectées', text: 'Les quartiers qui vous sont confiés.', icon: MapPinned },
@@ -46,6 +47,7 @@ export default function DashboardPage() {
   const step = lifecycleIndex(status);
   const granted = new Set(capabilities.permissions);
   const field = status === 'ACTIVE' && capabilities.activePartnerTypes.includes('FIELD_MARKETING');
+  const fieldAgent = field && capabilities.roles.some(role => role === 'FIELD_AGENT' || role === 'FIELD_SUPERVISOR');
   const shortcuts = FIELD_SHORTCUTS.filter((shortcut) => canOpen(shortcut.section, capabilities));
   const fleet = canOpen('vehicules', capabilities);
   const summary = SUMMARY_CARDS.filter((card) => card.anyOf.some((p) => granted.has(p)));
@@ -94,6 +96,7 @@ export default function DashboardPage() {
         </Card>
       )}
 
+      {fieldAgent && <FieldPerformanceDashboard key={organizationId} organizationId={organizationId} />}
       {field && shortcuts.length > 0 && (
         <section aria-labelledby="field-shortcuts" className="relative overflow-hidden rounded-3xl bg-night p-6 text-night-ink sm:p-8">
           <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-brand-600/30 blur-3xl" />
@@ -120,7 +123,7 @@ export default function DashboardPage() {
       {fleet && isRegistryFleet(capabilities) && <RegistryDashboard organizationId={organizationId} capabilities={capabilities} />}
       {status === 'ACTIVE' && !field && !fleet && <p className="text-sm text-muted">{t('dashboard.activeIntro')}</p>}
 
-      {(status === 'ACTIVE' || isReadOnly(status)) && summary.length > 0 && (
+      {!field && (status === 'ACTIVE' || isReadOnly(status)) && summary.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-3">
           {summary.map(({ label, icon: Icon }) => (
             <Card key={label} className="flex flex-col gap-3">

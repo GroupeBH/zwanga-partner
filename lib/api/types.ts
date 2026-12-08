@@ -72,6 +72,14 @@ export interface FieldOverview {
   };
 }
 
+export interface FieldZoneLive {
+  readonly coverage: { latitude: number; longitude: number; radiusMeters: 5000 } | null;
+  readonly zones: string[];
+  readonly drivers: { userId: string; firstName: string; lastNameInitial: string; latitude: number; longitude: number; recordedAt: string }[];
+  readonly generatedAt: string;
+  readonly maxAgeSeconds: number;
+}
+
 export interface FieldTeam {
   readonly organization: { readonly id: string; readonly displayName: string; readonly status: OrganizationStatus };
   readonly myRole: OrgRole;
@@ -102,6 +110,36 @@ export interface FieldEarnings {
   };
 }
 
+export interface FieldMonthlyEarnings {
+  readonly earnedTokens: number;
+  readonly pendingTokens: number;
+  readonly releasedTokens: number;
+  readonly reversedTokens: number;
+  readonly rewardCount: number;
+  readonly amounts: { currency: string; amount: number }[];
+}
+export interface FieldRank {
+  readonly name: string;
+  readonly team: string;
+  readonly rank: number | null;
+  readonly registered: number;
+  readonly activeDrivers: number;
+  readonly isMe: boolean;
+}
+export interface FieldPerformance {
+  readonly period: string;
+  readonly currentPeriod: string;
+  readonly earliestPeriod: string;
+  readonly timezone: string;
+  readonly generatedAt: string;
+  readonly earnings: FieldMonthlyEarnings;
+  readonly bonus: { tokens: number; note: string; awardedAt: string } | null;
+  readonly stats: { newReferrals: number; completedTrips: number; contacts: number; registeredDrivers: number; driversWithTrips: number };
+  readonly history: (FieldMonthlyEarnings & { period: string; bonusTokens: number })[];
+  readonly ranking: { total: number; page: number; hasMore: boolean; me: FieldRank | null; items: FieldRank[] };
+  readonly monthlyWinner: { name: string; registered: number; isMe: boolean; awardedAt: string } | null;
+}
+
 export interface FieldDailyReport {
   readonly id: string;
   readonly organizationId: string;
@@ -123,12 +161,142 @@ export interface SaveFieldDailyReportInput {
   readonly obstacles?: string;
 }
 
-export interface CreateFieldLeadInput {
-  readonly organizationId: string;
+/** État du parcours conducteur, calculé par le backend (users/profile-state). */
+export type FieldReferralDriverStatus = 'not_requested' | 'identity_required' | 'identity_pending' | 'vehicle_required' | 'ready_to_activate' | 'active' | 'restricted';
+
+/** Filleul direct de l'agent connecté. Nom complet et téléphone ne sont jamais transmis (§2.2). */
+export interface FieldReferral {
+  readonly userId: string;
+  readonly firstName: string;
+  readonly lastNameInitial: string;
+  readonly driverStatus: FieldReferralDriverStatus;
+  readonly identityStatus: 'not_started' | 'pending' | 'approved' | 'rejected';
+  readonly confirmedDriver: boolean;
+  readonly referredAt: string;
+  readonly completedTrips: number;
+  readonly firstTripAt: string | null;
+  readonly lastTripAt: string | null;
+  readonly earnings: {
+    readonly rewardCount: number;
+    readonly earnedTokens: number;
+    readonly pendingTokens: number;
+    readonly releasedTokens: number;
+    readonly reversedTokens: number;
+    readonly earnedAmount: number;
+    readonly currency: string | null;
+  };
+}
+
+export type FieldReferralFilter = 'all' | 'drivers' | 'progress';
+
+export interface FieldReferralPage {
+  readonly items: FieldReferral[];
+  readonly total: number;
+  readonly page: number;
+  readonly limit: number;
+  readonly counts: Record<FieldReferralFilter, number>;
+}
+
+export interface FieldReferralReward {
+  readonly id: string;
+  readonly sourceType: 'subscription_payment' | 'booking_payment';
+  readonly rewardTokens: number;
+  readonly status: 'pending' | 'available' | 'reversed';
+  readonly createdAt: string;
+  readonly holdUntil: string;
+}
+
+export interface FieldReferralDetail extends FieldReferral {
+  readonly driverCategory: 'private' | 'transport' | 'intercity' | null;
+  readonly memberSince: string;
+  readonly averageRating: number | null;
+  readonly totalRatings: number;
+  readonly vehicles: { readonly type: string; readonly brand: string; readonly model: string; readonly color: string; readonly licensePlate: string }[];
+  readonly rewardWindowEndsAt: string | null;
+  readonly rewards: FieldReferralReward[];
+}
+
+export interface FieldReferralTrip {
+  readonly id: string;
+  /** Trajet privé : le backend masque le départ et l'arrivée. */
+  readonly isPrivate: boolean;
+  readonly departureLocation: string | null;
+  readonly arrivalLocation: string | null;
+  readonly departureDate: string;
+  readonly completedAt: string | null;
+  readonly passengers: number;
+}
+
+export type IdentityStatus = 'not_started' | 'pending' | 'approved' | 'rejected';
+
+/** Carte d'agent terrain (§ décision du 4 décembre 2026) : cardId seulement une fois la carte valide. */
+export interface FieldAgentCard {
+  readonly cardId: string | null;
+  readonly valid: boolean;
   readonly firstName: string;
   readonly lastName: string;
-  readonly phone: string;
-  readonly city: string;
+  readonly photoUrl: string | null;
+  readonly organization: string;
+  readonly role: string;
+  readonly memberSince: string;
+  readonly identityStatus: IdentityStatus;
+  readonly requirements: { readonly photo: boolean; readonly names: boolean; readonly identity: boolean };
+  readonly organizationActive: boolean;
+  readonly eligibleRole: boolean;
+  /** Noms vérifiés avec la pièce d'identité : seul le support peut les corriger. */
+  readonly namesLocked: boolean;
+  readonly administrationManaged: true;
+  readonly issuanceStatus: 'DRAFT' | 'ACTIVE' | 'REVOKED';
+  readonly updatedAt: string | null;
+}
+
+export interface FieldRequest {
+  readonly id: string;
+  readonly kind: 'CARD_CHANGE' | 'REFERRAL_CLAIM';
+  readonly targetUserId: string | null;
+  readonly targetFirstName?: string | null;
+  readonly targetLastName?: string | null;
+  readonly message: string;
+  readonly status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  readonly createdAt: string;
+  readonly reviewNote: string | null;
+  readonly reviewedAt: string | null;
+}
+export interface ReferralCandidate {
+  readonly userId: string;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly createdAt: string;
+}
+export interface FieldRequestPage { readonly items: FieldRequest[]; readonly hasMore: boolean; readonly page: number }
+
+/** Page publique ouverte par le QR : prénom et initiale seulement. */
+export interface PublicFieldAgentCard {
+  readonly firstName: string;
+  readonly lastNameInitial: string;
+  readonly photoUrl: string | null;
+  readonly organization: string;
+  readonly role: string;
+  readonly memberSince: string;
+}
+
+/** Extrait de GET /referrals/me : le portail n'utilise que le code et le lien de partage. */
+export interface ReferralSummary {
+  readonly code: string;
+  readonly shareLink: string;
+  readonly referralCount: number;
+}
+
+/** Lu au clic sur WhatsApp seulement : chiffres au format wa.me (indicatif pays, sans +). */
+export interface FieldReferralContact {
+  readonly whatsappNumber: string;
+}
+
+export interface ConversationMessage {
+  readonly id: string;
+  readonly senderId: string;
+  readonly content: string;
+  readonly createdAt: string;
 }
 
 export type FieldTicketStatus = 'OPEN' | 'IN_PROGRESS' | 'WAITING_USER' | 'RESOLVED' | 'CLOSED';

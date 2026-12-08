@@ -2,7 +2,7 @@ import clsx from 'clsx';
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
 import { useId } from 'react';
 
-type Variant = 'primary' | 'secondary' | 'ghost';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'whatsapp';
 
 /** Aussi pour un <Link> stylé en bouton : jamais de bouton imbriqué dans un lien. */
 export function buttonClass(variant: Variant = 'primary', className?: string): string {
@@ -11,6 +11,8 @@ export function buttonClass(variant: Variant = 'primary', className?: string): s
     variant === 'primary' && 'bg-brand-700 text-white shadow-sm shadow-brand-700/20 hover:bg-brand-800',
     variant === 'secondary' && 'border border-line bg-surface text-ink hover:bg-brand-50',
     variant === 'ghost' && 'text-brand-700 hover:bg-brand-50',
+    // Vert WhatsApp assombri : texte blanc lisible (contraste 5,4:1).
+    variant === 'whatsapp' && 'bg-[#0d7a4a] text-white shadow-sm hover:bg-[#0a6640]',
     className,
   );
 }

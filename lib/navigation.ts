@@ -18,6 +18,7 @@ export const SECTIONS = {
   rapports: { label: 'nav.fieldReports', anyOf: FIELD, sprint: 2, group: 'field' },
   zones: { label: 'nav.fieldZones', anyOf: FIELD, sprint: 2, group: 'field' },
   parrainage: { label: 'nav.fieldReferral', anyOf: FIELD, sprint: 2, group: 'field' },
+  carte: { label: 'nav.fieldCard', anyOf: FIELD, sprint: 2, group: 'field' },
   equipe: { label: 'nav.team', anyOf: FIELD, sprint: 2, group: 'team' },
   filleuls: { label: 'nav.referrals', anyOf: ['referrals.read'], sprint: 3, group: 'activity' },
   communaute: { label: 'nav.community', anyOf: ['referrals.read_community'], sprint: 3, group: 'activity' },

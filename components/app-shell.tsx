@@ -5,10 +5,10 @@ import Link from 'next/link';
 import { useParams, usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import {
-  ArrowLeftRight, Banknote, Building2, Car, ClipboardList, FileText, FolderOpen, Gift, IdCard, LayoutDashboard, LifeBuoy,
-  LogOut, MapPinned, Megaphone, Menu, Route, UserPlus, Users, UsersRound, Wallet, X,
+  ArrowLeftRight, Banknote, Building2, Car, ClipboardList, FileText, FolderOpen, Gift, IdCard, IdCardLanyard, LayoutDashboard, LifeBuoy, LogOut, MapPinned, Megaphone, Menu, Route, UserPlus, Users, UsersRound, Wallet, X,
 } from 'lucide-react';
 import { BrandLockup, BrandMark } from '@/components/brand';
+import { InstallApp } from '@/components/install-app';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { useT } from '@/components/providers';
 import { Avatar } from '@/components/ui';
@@ -24,7 +24,7 @@ function CreditAdminLink() {
 type Icon = ComponentType<{ size?: number; className?: string; 'aria-hidden'?: boolean }>;
 
 const SECTION_ICON: Record<Section, Icon> = {
-  terrain: Route, rapports: ClipboardList, zones: MapPinned, parrainage: Gift, equipe: Users,
+  terrain: Route, rapports: ClipboardList, zones: MapPinned, parrainage: Gift, carte: IdCardLanyard, equipe: Users,
   filleuls: UserPlus, communaute: UsersRound, campagnes: Megaphone, vehicules: Car, chauffeurs: IdCard,
   gains: Wallet, retirer: Banknote, contrats: FileText, documents: FolderOpen, membres: Users, assistance: LifeBuoy,
 };
@@ -117,6 +117,7 @@ function SidebarContent({ name, onLogout, loggingOut }: { name: string; onLogout
       </nav>
 
       <div className="mt-auto flex flex-col gap-3 border-t border-night-line pt-4">
+        <InstallApp />
         <LanguageSwitcher inverse />
         <div className="flex items-center gap-3 rounded-2xl bg-night-2 p-2.5">
           <Avatar name={name} className="bg-brand-700 text-white" />

@@ -1,6 +1,10 @@
 'use client';
 
 import { useEffect } from 'react';
+import { captureInstallPrompt } from '@/lib/install-prompt';
+
+// Au chargement du module, avant l'hydratation : l'invite d'installation peut arriver très tôt.
+if (typeof window !== 'undefined') captureInstallPrompt();
 
 /** Un ancien worker de production peut encore contrôler localhost après un retour en mode dev. */
 export function ServiceWorkerRegistration() {

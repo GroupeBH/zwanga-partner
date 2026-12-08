@@ -34,7 +34,10 @@ Le portail n'aura donc rien à changer au branchement du vrai backend. Les donn�
 Ces fichiers peuvent être copiés tels quels dans le backend pour garder un vocabulaire commun.
 
 **Terrain (§10.2).**
-- PWA installable : manifeste et service worker. Les pages se chargent par le réseau d'abord, avec une page hors ligne en secours. `/api` n'est jamais mis en cache.
+- PWA installable : manifeste (`app/manifest.ts`, `id` stable) et service worker (`public/sw.js`). Les pages se chargent par le réseau d'abord, avec une page hors ligne en secours. `/_next/static`, `/icons` et `/brand` viennent du cache. `/api` n'est jamais mis en cache.
+- Installation : bouton « Installer l'application » dans le menu quand le navigateur la propose (Android, ordinateur). Sur iPhone et iPad, une consigne indique le chemin Partager → « Sur l'écran d'accueil ». Rien n'apparaît une fois l'application installée (`lib/install-prompt.ts`).
+- Réseau mobile : les écrans affichés se rechargent au retour de la connexion (`refetchOnReconnect`). La messagerie ne sonde pas le serveur quand l'application est en arrière-plan.
+- Vérifié le 3 décembre 2026 sur le build de production, dans Chrome : aucune erreur d'installabilité, `beforeinstallprompt` émis, page contrôlée par le service worker, page hors ligne affichée avec son logo.
 - Connexion à 207 Ko et présentation à 218 Ko compressés, mesurés sur le build de production (cible : moins de 300 Ko).
 - Textes externalisés dans `lib/i18n/messages/`. Le français est complet. Le lingala et le swahili sont branchés mais vides, en attente d'une traduction professionnelle, avec repli automatique sur le français.
 

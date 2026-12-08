@@ -5,8 +5,9 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Plus } from 'lucide-react';
 import { Alert, Button, PageHeader, TextField, controlClass } from '@/components/ui';
 import { Sheet } from '@/components/sheet';
-import { errorCode, useCreateFieldTicketMutation, useFieldLeadsQuery, useFieldTicketsQuery } from '@/lib/api/api';
+import { errorCode, useCreateFieldTicketMutation, useFieldLeadsQuery, useFieldReferralQuery, useFieldReferralsQuery, useFieldTicketsQuery } from '@/lib/api/api';
 import type { Capabilities, FieldTicket } from '@/lib/api/types';
+import { referralName } from '@/lib/field-referrals';
 
 const STATUS: Record<FieldTicket['status'], string> = { OPEN: 'Ouvert', IN_PROGRESS: 'En cours', WAITING_USER: 'Réponse attendue', RESOLVED: 'Résolu', CLOSED: 'Fermé' };
 const CATEGORIES: [FieldTicket['category'], string][] = [['DRIVER', 'Conducteur'], ['TECHNICAL', 'Technique'], ['SAFETY', 'Sécurité'], ['OTHER', 'Autre']];
@@ -15,6 +16,7 @@ export function FieldSupport({ organizationId, capabilities }: { organizationId:
   const [showForm, setShowForm] = useState(false);
   const [category, setCategory] = useState<FieldTicket['category']>('OTHER');
   const [leadId, setLeadId] = useState('');
+  const [referralId, setReferralId] = useState('');
   const [leadSearch, setLeadSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [leadPaging, setLeadPaging] = useState({ search: '', page: 1 });
@@ -23,17 +25,25 @@ export function FieldSupport({ organizationId, capabilities }: { organizationId:
   const [sent, setSent] = useState(false);
   const [create, { isLoading: saving, error: saveError, reset }] = useCreateFieldTicketMutation();
   const { data, error, isLoading, refetch } = useFieldTicketsQuery(organizationId);
-  const canReadLeads = capabilities.permissions.includes('recruits.read_own');
+  // Les dossiers démarchés ne restent visibles que pour les superviseurs ; un agent signale un de ses filleuls.
+  const canReadLeads = capabilities.permissions.includes('recruits.read_team');
+  const canReadReferrals = capabilities.permissions.includes('recruits.read_own');
+  const { data: referralPage } = useFieldReferralsQuery({ organizationId, page: 1, limit: 100, filter: 'all' }, { skip: !canReadReferrals || !showForm });
+  const { currentData: chosen } = useFieldReferralQuery({ organizationId, userId: referralId }, { skip: !canReadReferrals || !showForm || !referralId });
+  const referrals = [...new Map([...(chosen ? [chosen] : []), ...(referralPage?.items ?? [])].map((referral) => [referral.userId, referral])).values()];
   const { currentData: field, isFetching: loadingLeads, error: leadError, refetch: reloadLeads } = useFieldLeadsQuery({ organizationId, page: leadPage, search: debouncedSearch || undefined }, { skip: !canReadLeads || !showForm });
   const { currentData: selected } = useFieldLeadsQuery({ organizationId, id: leadId }, { skip: !canReadLeads || !showForm || !leadId });
   const canCreate = capabilities.permissions.includes('support.tickets') && capabilities.organizationStatus === 'ACTIVE';
   const leads = [...new Map([...(selected?.items ?? []), ...(field?.items ?? [])].map(lead => [lead.id, lead])).values()];
 
-  // « Signaler » depuis la fiche d'un conducteur : le formulaire s'ouvre avec ce conducteur.
+  // « Signaler » depuis une fiche : le formulaire s'ouvre avec ce filleul ou ce conducteur.
   useEffect(() => {
-    const fromLead = new URLSearchParams(window.location.search).get('conducteur');
-    if (!fromLead || !canCreate) return;
-    setLeadId(fromLead);
+    const params = new URLSearchParams(window.location.search);
+    const fromLead = params.get('conducteur');
+    const fromReferral = params.get('filleul');
+    if ((!fromLead && !fromReferral) || !canCreate) return;
+    setLeadId(fromLead ?? '');
+    setReferralId(fromReferral ?? '');
     setCategory('DRIVER');
     setShowForm(true);
     window.history.replaceState(null, '', window.location.pathname);
@@ -49,16 +59,20 @@ export function FieldSupport({ organizationId, capabilities }: { organizationId:
     event.preventDefault();
     const form = event.currentTarget;
     const fields = new FormData(form);
+    const message = String(fields.get('message') ?? '').trim();
+    const referral = referrals.find((item) => item.userId === referralId);
     const result = await create({
       organizationId,
       subject: String(fields.get('subject') ?? '').trim(),
-      message: String(fields.get('message') ?? '').trim(),
+      // Le ticket n'a pas de champ « filleul » : son identifiant suit le message pour l'équipe Zwanga.
+      message: referralId ? `${message}\n\nFilleul concerné : ${referral ? referralName(referral) : 'compte Zwanga'} (identifiant ${referralId})` : message,
       category,
       ...(leadId ? { leadId } : {}),
     });
     if ('data' in result) {
       form.reset();
       setLeadId('');
+      setReferralId('');
       setCategory('OTHER');
       setShowForm(false);
       setSent(true);
@@ -84,6 +98,16 @@ export function FieldSupport({ organizationId, capabilities }: { organizationId:
             ))}
           </div>
         </fieldset>
+        {canReadReferrals && (
+          <div className="flex flex-col gap-1">
+            <label htmlFor="field-ticket-referral" className="text-sm font-medium">Filleul concerné <span className="font-normal text-muted">(facultatif)</span></label>
+            <select id="field-ticket-referral" value={referralId} onChange={(event) => setReferralId(event.target.value)} className={controlClass}>
+              <option value="">Aucun</option>
+              {referrals.map((referral) => <option key={referral.userId} value={referral.userId}>{referralName(referral)}</option>)}
+            </select>
+            {(referralPage?.counts.all ?? 0) > 100 && <p className="text-xs text-muted">Seuls vos 100 derniers filleuls sont listés. Pour un autre, ouvrez sa fiche puis « Signaler ».</p>}
+          </div>
+        )}
         {canReadLeads && (
           <div className="flex flex-col gap-1">
             <TextField label="Rechercher un conducteur" value={leadSearch} onChange={event => setLeadSearch(event.target.value)} />
@@ -101,7 +125,7 @@ export function FieldSupport({ organizationId, capabilities }: { organizationId:
         )}
         <TextField label="Sujet" name="subject" minLength={5} maxLength={120} required enterKeyHint="next" />
         <label className="flex flex-col gap-1 text-sm font-medium">Description
-          <textarea name="message" minLength={10} maxLength={5000} rows={5} required className="rounded-xl border border-line bg-surface px-3 py-2 text-base font-normal outline-none focus:border-accent-600" placeholder="Décrivez le problème et les actions déjà tentées." />
+          <textarea name="message" minLength={10} maxLength={4800} rows={5} required className="rounded-xl border border-line bg-surface px-3 py-2 text-base font-normal outline-none focus:border-accent-600" placeholder="Décrivez le problème et les actions déjà tentées." />
         </label>
         <Button type="submit" disabled={saving} className="w-full">{saving ? 'Envoi…' : 'Envoyer le signalement'}</Button>
       </form>

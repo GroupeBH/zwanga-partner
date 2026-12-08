@@ -1,11 +1,14 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { Minus, Plus } from 'lucide-react';
-import { Alert, Button, Card, PageHeader, TextField, controlClass } from '@/components/ui';
+import { Alert, Button, Card, PageHeader, TextField, buttonClass, controlClass } from '@/components/ui';
 import { errorCode, useFieldEarningsQuery, useFieldMembersQuery, useFieldOverviewQuery, useFieldReportsQuery, useFieldTeamQuery, useSaveFieldReportMutation, useSessionQuery } from '@/lib/api/api';
 import type { Capabilities } from '@/lib/api/types';
+import { ReferralShare } from '@/components/referral-share';
+import { FieldZonesLive } from '@/components/field-zones-live';
 
 function todayInKinshasa() {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Kinshasa', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
@@ -34,7 +37,9 @@ export function FieldZones({ organizationId, capabilities }: { organizationId: s
 
   return (
     <main className="flex flex-col gap-8">
-      <FieldPageHeader title="Zones affectées" description="Communes et quartiers que votre responsable Zwanga vous a confiés." />
+      <FieldPageHeader title="Zones affectées" description="Votre périmètre de 5 kilomètres et vos conducteurs présents dans la zone." />
+
+      <FieldZonesLive key={organizationId} organizationId={organizationId} />
 
       <section aria-labelledby="my-zones-title">
         <h2 id="my-zones-title" className="text-lg font-semibold">Mes zones</h2>
@@ -71,7 +76,8 @@ export function FieldReferral({ organizationId }: { organizationId: string }) {
 
   return (
     <main className="flex flex-col gap-8">
-      <FieldPageHeader title="Parrainage" description="Solde réel de votre compte dans le programme de parrainage Zwanga." />
+      <FieldPageHeader title="Parrainage" description="Votre lien à partager et le solde réel de votre compte dans le programme de parrainage Zwanga." />
+      <ReferralShare />
       {isLoading && <p className="text-sm text-muted">Chargement…</p>}
       {error && <Retry message="Revenus indisponibles." onRetry={() => refetch()} />}
       {earnings && (
@@ -81,7 +87,8 @@ export function FieldReferral({ organizationId }: { organizationId: string }) {
           <Card><dt className="text-sm text-muted">Parrainages directs</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{number(earnings.referralCount)}</dd></Card>
         </dl>
       )}
-      <p className="text-sm text-muted">Un conducteur démarché ne génère pas automatiquement une prime : seuls les parrainages enregistrés par le programme Zwanga sont comptés.</p>
+      <Link href={`/o/${organizationId}/terrain`} className={buttonClass('secondary', 'w-fit')}>Voir ce que rapporte chaque filleul</Link>
+      <p className="text-sm text-muted">Vos gains viennent des abonnements payés par vos filleuls et des réservations qu’ils paient comme passagers. Seuls les parrainages enregistrés par le programme Zwanga sont comptés.</p>
     </main>
   );
 }

@@ -10,6 +10,7 @@ import { FieldSupport } from '@/components/field-support';
 import { FieldMembers } from '@/components/field-members';
 import { FieldTeamPage } from '@/components/field-team';
 import { FieldReferral, FieldReports, FieldZones } from '@/components/field-activity';
+import { FieldCardPage } from '@/components/field-card';
 import { FleetRegistry } from '@/components/fleet-registry';
 import { RegistryDrivers } from '@/components/registry-drivers';
 
@@ -26,6 +27,7 @@ export default function SectionPage() {
   if (section === 'rapports') return <FieldReports organizationId={organizationId} capabilities={capabilities} />;
   if (section === 'zones') return <FieldZones organizationId={organizationId} capabilities={capabilities} />;
   if (section === 'parrainage') return <FieldReferral organizationId={organizationId} />;
+  if (section === 'carte') return <FieldCardPage organizationId={organizationId} />;
   if (section === 'assistance' && capabilities.activePartnerTypes.includes('FIELD_MARKETING')) return <FieldSupport organizationId={organizationId} capabilities={capabilities} />;
   if (section === 'equipe') return <FieldTeamPage organizationId={organizationId} capabilities={capabilities} />;
   // Flotte : registre réel du backend (capacité fleet.registry), jamais de données simulées.

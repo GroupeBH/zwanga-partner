@@ -12,6 +12,10 @@ export const metadata: Metadata = {
   applicationName: 'Zwanga Hub Partner',
   robots: { index: false, follow: false },
   icons: { icon: '/icons/favicon-48.png', apple: '/icons/icon-192.png' },
+  // iPhone : écran d'accueil en plein écran, avec le nom court.
+  appleWebApp: { capable: true, title: 'Zwanga Hub', statusBarStyle: 'default' },
+  // Pas de liens d'appel automatiques sur des chiffres (plaques, montants, identifiants).
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
