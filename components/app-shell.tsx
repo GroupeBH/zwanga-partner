@@ -177,7 +177,9 @@ export function AppShell({ name, banner, onLogout, loggingOut, children }: { nam
         </div>
       )}
 
-      <div className="flex min-h-dvh flex-col lg:pl-72">
+      {/* Hauteur de l'en-tête et de la barre du bas sur téléphone : les barres collantes des pages se placent entre les deux. */}
+      <div className={clsx('flex min-h-dvh flex-col lg:pl-72', '[--zp-top-bar:calc(max(0.625rem,env(safe-area-inset-top))+3.375rem+1px)] lg:[--zp-top-bar:0px]',
+        nav.base ? '[--zp-bottom-bar:calc(4rem+1px+env(safe-area-inset-bottom))] lg:[--zp-bottom-bar:0px]' : '[--zp-bottom-bar:0px]')}>
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-surface/90 px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur lg:hidden">
           <Link href="/organisations" aria-label={t('app.name')} className="-m-1.5 flex size-11 shrink-0 items-center justify-center"><BrandMark size={30} /></Link>
           <p className="min-w-0 flex-1 truncate font-semibold">{nav.organization?.displayName ?? 'Zwanga'}</p>

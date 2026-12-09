@@ -16,7 +16,11 @@ import type {
   FieldReferralContact,
   FieldReferralDetail,
   FieldReferralFilter,
+  FieldReferralList,
   FieldReferralPage,
+  FieldSmsResult,
+  FieldSmsStatus,
+  SendFieldSmsInput,
   FieldReferralTrip,
   FieldTeam,
   FieldEarnings,
@@ -52,6 +56,18 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
   return result;
 };
 
+/** Lecture de toute la liste : 100 par page (maximum du backend), 2 000 filleuls au plus. */
+const REFERRAL_PAGE = 100;
+const REFERRAL_MAX_PAGES = 20;
+
+/** Code métier du backend (ex. SMS_FIELD_DAILY_LIMIT), hors codes génériques du portail. */
+export function backendCode(error: unknown): string | null {
+  if (!error || typeof error !== 'object' || !('data' in error)) return null;
+  const data = (error as FetchBaseQueryError).data as { code?: unknown; error?: { code?: unknown } } | undefined;
+  const code = data?.code ?? data?.error?.code;
+  return typeof code === 'string' ? code : null;
+}
+
 export function errorCode(error: unknown): ApiErrorCode | 'NETWORK' | null {
   if (!error || typeof error !== 'object' || !('status' in error)) return null;
   const { status, data } = error as FetchBaseQueryError;
@@ -74,7 +90,7 @@ export const api = createApi({
   // Réseau mobile instable : les écrans affichés se mettent à jour dès que la connexion revient.
   refetchOnReconnect: true,
   // Fleet : registre réel, contrats et versements (lib/api/fleet-registry.ts, fleet-payments.ts) ; AssetCredits : lib/api/asset-credit.ts.
-  tagTypes: ['Session', 'Organizations', 'Capabilities', 'Field', 'Tickets', 'FieldReports', 'FieldEarnings', 'Messages', 'Fleet', 'AssetCredits', 'FieldCard', 'Referral'],
+  tagTypes: ['Session', 'Organizations', 'Capabilities', 'Field', 'Tickets', 'FieldReports', 'FieldEarnings', 'Messages', 'Fleet', 'AssetCredits', 'FieldCard', 'Referral', 'FieldSms'],
   endpoints: (builder) => ({
     session: builder.query<SessionInfo, void>({ query: () => 'auth/session', providesTags: ['Session'] }),
     login: builder.mutation<{ ok: true; nextPath: string }, { phone: string; pin: string }>({
@@ -142,6 +158,21 @@ export const api = createApi({
     }),
     saveFieldReport: builder.mutation<FieldDailyReport, SaveFieldDailyReportInput>({
       query: ({ organizationId, ...body }) => ({ url: `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/reports`, method: 'POST', body }),
+      // La réponse est la dernière version : elle remplace aussitôt l'ancienne à l'écran, avant le rechargement.
+      async onQueryStarted({ organizationId }, { dispatch, queryFulfilled }) {
+        try {
+          const { data: saved } = await queryFulfilled;
+          dispatch(api.util.updateQueryData('fieldReports', organizationId, (draft) => {
+            const index = draft.items.findIndex((report) => report.id === saved.id);
+            if (index >= 0) draft.items[index] = saved;
+            else draft.items.push(saved);
+            // Même ordre que le serveur : jour le plus récent d'abord.
+            draft.items.sort((a, b) => b.reportDate.localeCompare(a.reportDate) || b.updatedAt.localeCompare(a.updatedAt));
+          }));
+        } catch {
+          // Échec : l'écran garde l'état connu, l'erreur est affichée par le formulaire.
+        }
+      },
       invalidatesTags: (_result, _error, input) => [{ type: 'FieldReports', id: input.organizationId }],
     }),
     // Filleuls de l'agent connecté : jamais ceux d'un collègue, même pour un superviseur.
@@ -149,6 +180,22 @@ export const api = createApi({
       query: ({ organizationId, ...params }) => ({ url: `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/referrals`, params }),
       providesTags: (_result, _error, { organizationId }) => [{ type: 'Field', id: organizationId }],
       keepUnusedDataFor: 30,
+    }),
+    // Toute la liste, par pages de 100 : tri, filtres et sélection se font sur le téléphone.
+    allFieldReferrals: builder.query<FieldReferralList, string>({
+      async queryFn(organizationId, _api, _extra, fetchWithBaseQuery) {
+        const items: FieldReferralPage['items'][number][] = [];
+        for (let page = 1; ; page++) {
+          const result = await fetchWithBaseQuery({ url: `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/referrals`, params: { page, limit: REFERRAL_PAGE, filter: 'all' } });
+          if (result.error) return { error: result.error };
+          const data = result.data as FieldReferralPage;
+          items.push(...data.items);
+          const done = items.length >= data.total || data.items.length < REFERRAL_PAGE;
+          if (done || page >= REFERRAL_MAX_PAGES) return { data: { items, total: data.total, counts: data.counts, truncated: !done } };
+        }
+      },
+      providesTags: (_result, _error, organizationId) => [{ type: 'Field', id: organizationId }],
+      keepUnusedDataFor: 60,
     }),
     fieldReferral: builder.query<FieldReferralDetail, { organizationId: string; userId: string }>({
       query: ({ organizationId, userId }) => `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/referrals/${encodeURIComponent(userId)}`,
@@ -177,6 +224,15 @@ export const api = createApi({
     fieldReferralContact: builder.query<FieldReferralContact, { organizationId: string; userId: string }>({
       query: ({ organizationId, userId }) => `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/referrals/${encodeURIComponent(userId)}/contact`,
       keepUnusedDataFor: 0,
+    }),
+    // SMS envoyés par Zwanga : l'agent choisit des filleuls, le serveur résout les numéros sans les renvoyer.
+    fieldSmsStatus: builder.query<FieldSmsStatus, string>({
+      query: (id) => `backend/partners/organizations/${encodeURIComponent(id)}/field/sms`,
+      providesTags: (_result, _error, id) => [{ type: 'FieldSms', id }],
+    }),
+    sendFieldSms: builder.mutation<FieldSmsResult, SendFieldSmsInput>({
+      query: ({ organizationId, ...body }) => ({ url: `backend/partners/organizations/${encodeURIComponent(organizationId)}/field/sms`, method: 'POST', body }),
+      invalidatesTags: (_result, _error, { organizationId }) => [{ type: 'FieldSms', id: organizationId }],
     }),
     // Messagerie Zwanga existante : le filleul reçoit le message dans l'application mobile.
     openConversation: builder.mutation<{ id: string }, string>({
@@ -243,6 +299,9 @@ export const {
   useFieldReportsQuery,
   useSaveFieldReportMutation,
   useFieldReferralsQuery,
+  useAllFieldReferralsQuery,
+  useFieldSmsStatusQuery,
+  useSendFieldSmsMutation,
   useFieldReferralQuery,
   useFieldReferralTripsQuery,
   useFieldReferralContactQuery,

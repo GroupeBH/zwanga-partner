@@ -142,6 +142,63 @@ describe('partners API simulation', () => {
     expect(call(bob, 'GET', `conversations/${id}/messages/page`).status).toBe(404);
   });
 
+  it('sends simulated SMS to own referrals only, once per request, and explains exclusions', () => {
+    const org = createField();
+    const base = `organizations/${org.id}/field`;
+    store.organizations.get(org.id)!.members.push({ userId: bob.userId, status: 'ACTIVE', roles: ['FIELD_AGENT'] });
+    const all = (call(alice, 'GET', `${base}/referrals?limit=100`).body as { items: { userId: string; firstName: string }[] }).items;
+    const id = (name: string) => all.find((item) => item.firstName === name)!.userId;
+    const status = call(alice, 'GET', `${base}/sms`).body as { enabled: boolean; remainingToday: number; prefix: string; recent: unknown[] };
+    expect(status).toMatchObject({ enabled: true, remainingToday: 100, maxRecipients: 100, maxSegments: 2, recent: [] });
+
+    const requestId = '6f1c2b8e-3d4a-4b5c-9d6e-7f8091a2b3c4';
+    const body = { requestId, referralIds: [id('Grâce'), id('Papy'), id('Ruth'), id('Christian'), '00000000-0000-4000-8000-000000000000'], message: 'Bonjour {prenom} !' };
+    const sent = call(alice, 'POST', `${base}/sms`, body);
+    expect(sent).toMatchObject({ status: 201, body: { recipients: 2, excluded: { optedOut: 1, noPhone: 1, notReferral: 1 }, replayed: false } });
+    expect(JSON.stringify(sent.body)).not.toMatch(/243/);
+    expect(call(alice, 'POST', `${base}/sms`, body).body).toMatchObject({ recipients: 2, replayed: true });
+    expect(call(alice, 'POST', `${base}/sms`, { ...body, message: 'Autre' })).toMatchObject({ status: 409, body: { code: 'SMS_IDEMPOTENCY_CONFLICT' } });
+    expect(call(alice, 'GET', `${base}/sms`).body).toMatchObject({ usedToday: 2, remainingToday: 98, recent: [{ recipients: 2 }] });
+    // Déjà contactés : pas de second SMS dans les trois jours.
+    expect(call(alice, 'POST', `${base}/sms`, { ...body, requestId: '7f1c2b8e-3d4a-4b5c-9d6e-7f8091a2b3c4' }).body).toMatchObject({ recipients: 0, campaignId: null, excluded: { frequencyCap: 2 } });
+
+    expect(call(alice, 'POST', `${base}/sms`, { ...body, requestId: '8f1c2b8e-3d4a-4b5c-9d6e-7f8091a2b3c4', message: 'Voir www.site.cd' }).body).toMatchObject({ code: 'SMS_LINKS_FORBIDDEN' });
+    expect(call(alice, 'POST', `${base}/sms`, { ...body, referralIds: [] }).status).toBe(400);
+    expect(call(bob, 'POST', `${base}/sms`, { ...body, requestId: '9f1c2b8e-3d4a-4b5c-9d6e-7f8091a2b3c4' }).body).toMatchObject({ recipients: 0, excluded: { notReferral: 5 } });
+    store.organizations.get(org.id)!.status = 'SUSPENDED';
+    expect(call(alice, 'GET', `${base}/sms`).body).toMatchObject({ organizationActive: false });
+    expect(call(alice, 'POST', `${base}/sms`, { ...body, requestId: 'af1c2b8e-3d4a-4b5c-9d6e-7f8091a2b3c4' })).toMatchObject({ status: 403, body: { code: 'SMS_FORBIDDEN' } });
+  });
+
+  it('keeps only the latest report version for agents and enforces the 7-day window', () => {
+    const org = createField();
+    store.organizations.get(org.id)!.members[0].roles = ['FIELD_AGENT'];
+    store.organizations.get(org.id)!.members.push({ userId: bob.userId, status: 'ACTIVE', roles: ['FIELD_AGENT'] });
+    const base = `organizations/${org.id}/field/reports`;
+    type Item = { id: string; agentId: string; reportDate: string; contactsCount: number; modifiedAt: string | null; editableUntil: string };
+    const items = (who = alice) => (call(who, 'GET', base).body as { items: Item[] }).items;
+    // Démonstration : un rapport modifié, un envoyé, un clôturé ; jamais le nombre de versions.
+    expect(items()).toHaveLength(3);
+    expect(JSON.stringify(items())).not.toContain('revisionCount');
+
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Kinshasa' }).format(new Date());
+    const report = { reportDate: today, contactsCount: 3, zone: 'Gombe', summary: 'Trois conducteurs rencontrés.' };
+    const first = call(alice, 'POST', base, report);
+    expect(first).toMatchObject({ status: 201, body: { reportDate: today, modifiedAt: null } });
+    expect(call(alice, 'POST', base, report).body).toMatchObject({ modifiedAt: null });
+    expect(call(alice, 'POST', base, { ...report, contactsCount: 5 }).body).toMatchObject({ contactsCount: 5, modifiedAt: expect.any(String) });
+    expect(items().filter((item) => item.reportDate === today)).toHaveLength(1);
+
+    const closed = items().find((item) => item.editableUntil < today)!;
+    expect(call(alice, 'POST', base, { ...report, reportDate: closed.reportDate })).toMatchObject({ status: 409, body: { error: { code: 'CONFLICT' } } });
+    expect(call(alice, 'POST', base, { ...report, summary: 'court' }).status).toBe(400);
+    expect(call(alice, 'POST', base, { ...report, agentId: bob.userId }).status).toBe(400);
+    expect(items(bob).every((item) => item.agentId === bob.userId)).toBe(true);
+    store.organizations.get(org.id)!.status = 'SUSPENDED';
+    expect(call(alice, 'POST', base, report).status).toBe(403);
+    expect(items()).not.toHaveLength(0);
+  });
+
   it('issues only an admin-prepared card, independently from personal profile changes', () => {
     const org = createField();
     store.organizations.get(org.id)!.members[0].roles = ['FIELD_AGENT'];

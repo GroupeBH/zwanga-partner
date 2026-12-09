@@ -7,8 +7,9 @@ import { X } from 'lucide-react';
 /**
  * Panneau de formulaire : glisse depuis le bas sur téléphone (à portée du pouce),
  * fenêtre centrée sur grand écran. Échap et le fond le ferment, sauf pendant un envoi.
+ * `footer` reste visible en bas du panneau, hors de la zone qui défile (boutons d’action).
  */
-export function Sheet({ open, onClose, title, description, busy = false, children }: { open: boolean; onClose: () => void; title: string; description?: string; busy?: boolean; children: ReactNode }) {
+export function Sheet({ open, onClose, title, description, busy = false, footer, children }: { open: boolean; onClose: () => void; title: string; description?: string; busy?: boolean; footer?: ReactNode; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const close = useRef(onClose);
@@ -43,7 +44,8 @@ export function Sheet({ open, onClose, title, description, busy = false, childre
             <X size={20} aria-hidden />
           </button>
         </div>
-        <div className="overflow-y-auto overscroll-contain px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-6">{children}</div>
+        <div className={footer ? 'overflow-y-auto overscroll-contain px-5 pb-4 sm:px-6' : 'overflow-y-auto overscroll-contain px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-6'}>{children}</div>
+        {footer && <div className="flex shrink-0 gap-2 border-t border-line px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pb-6">{footer}</div>}
       </div>
     </div>,
     document.body,

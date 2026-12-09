@@ -12,7 +12,8 @@ import type {
   FieldTicket,
   FieldRequest,
 } from '@/lib/api/types';
-import { handleConversation, readReferrals, type ReferralStore } from './field-referrals-mock';
+import { handleConversation, handleFieldSms, readReferrals, type ReferralStore } from './field-referrals-mock';
+import { handleFieldReports, type MockReport } from './field-reports-mock';
 import { mockProfile } from './profile-mock';
 import { mockFieldPerformance } from './field-performance-mock';
 import { eligibleFeatures } from '@/lib/domain/access';
@@ -53,6 +54,7 @@ export interface MockStore {
   tickets?: Map<string, FieldTicket[]>;
   field?: ReferralStore;
   requests?: Map<string, FieldRequest[]>;
+  reports?: Map<string, MockReport[]>;
 }
 
 export interface MockResult {
@@ -349,6 +351,12 @@ export function handlePartnersMock(
       const page = Math.max(1, Number(query.get('page')) || 1), limit = Math.max(1, Math.min(100, Number(query.get('limit')) || 25));
       return { status: 200, body: { items: visible.slice((page - 1) * limit, page * limit), total: visible.length, page, limit } };
     }
+    // SMS d'agent simulés : aucun SMS ne part, aucun numéro n'est renvoyé.
+    if (parts[3] === 'sms' && parts.length === 4) {
+      const access = fieldAccess(orgId, 'recruits.read_own');
+      if (!access) return error(403, 'ACCESS_DENIED', 'Accès refusé');
+      return handleFieldSms(store.field, method, userId, identity.firstName, access.org.status === 'ACTIVE', body) ?? error(404, 'NOT_FOUND', 'Ressource inconnue');
+    }
     if (method === 'GET' && parts[3] === 'referrals') {
       const access = fieldAccess(orgId, 'recruits.read_own');
       if (!access) return error(403, 'ACCESS_DENIED', 'Accès refusé');
@@ -357,9 +365,15 @@ export function handlePartnersMock(
       const result = readReferrals(store.field, userId, parts.slice(4), query);
       return result ? { status: 200, body: result } : error(404, 'NOT_FOUND', 'Filleul introuvable');
     }
-    if (method === 'GET' && parts[3] === 'reports' && parts.length === 4) {
-      if (!fieldAccess(orgId, 'recruits.read_own')) return error(403, 'ACCESS_DENIED', 'Accès refusé');
-      return { status: 200, body: { items: [] } };
+    if ((method === 'GET' || method === 'POST') && parts[3] === 'reports' && parts.length === 4) {
+      // Lecture : historique consultable ; écriture : espace actif (`issues.create`), comme `fieldMember(write)`.
+      if (!fieldAccess(orgId, method === 'GET' ? 'recruits.read_own' : 'issues.create')) return error(403, 'ACCESS_DENIED', 'Accès refusé');
+      store.reports ??= new Map();
+      const reports = store.reports.get(orgId) ?? [];
+      store.reports.set(orgId, reports);
+      const result = handleFieldReports(reports, method, orgId, userId, canSeeTeam, body);
+      if (!result) return error(404, 'NOT_FOUND', 'Ressource inconnue');
+      return 'code' in result ? error(result.status, result.code, result.message) : result;
     }
     if (method === 'GET' && parts[3] === 'performance' && parts.length === 4) {
       const access = fieldAccess(orgId, 'recruits.read_own');

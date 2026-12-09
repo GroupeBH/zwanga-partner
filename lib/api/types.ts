@@ -150,6 +150,12 @@ export interface FieldDailyReport {
   readonly summary: string;
   readonly obstacles: string | null;
   readonly updatedAt: string;
+  /** Premier envoi. Absent avec un backend antérieur à l'historique des rapports. */
+  readonly createdAt?: string;
+  /** Date de la dernière modification, `null` si le rapport n'a jamais été modifié. */
+  readonly modifiedAt?: string | null;
+  /** Dernier jour (heure de Kinshasa) où l'agent peut encore le modifier. */
+  readonly editableUntil?: string;
 }
 
 export interface SaveFieldDailyReportInput {
@@ -290,6 +296,69 @@ export interface ReferralSummary {
 /** Lu au clic sur WhatsApp seulement : chiffres au format wa.me (indicatif pays, sans +). */
 export interface FieldReferralContact {
   readonly whatsappNumber: string;
+}
+
+/** Tous les filleuls de l'agent, lus par pages de 100 pour trier et filtrer sur l'appareil. */
+export interface FieldReferralList {
+  readonly items: FieldReferral[];
+  readonly total: number;
+  readonly counts: Record<FieldReferralFilter, number>;
+  /** Au-delà de la limite de lecture du portail : la liste affichée est incomplète. */
+  readonly truncated: boolean;
+}
+
+/** Pourquoi un filleul choisi ne reçoit pas le SMS (calculé par le serveur, numéros jamais transmis). */
+export type FieldSmsExclusion = 'notReferral' | 'inactiveAccount' | 'noPhone' | 'invalidPhone' | 'unverifiedPhone' | 'optedOut' | 'frequencyCap' | 'duplicates';
+
+export interface FieldSmsRecent {
+  readonly id: string;
+  /** Texte envoyé, préfixe de l'agent compris, sans le lien de désinscription. */
+  readonly message: string;
+  readonly status: 'sending' | 'paused' | 'completed' | 'cancelled' | 'failed' | 'scheduled' | 'draft';
+  readonly createdAt: string;
+  readonly recipients: number;
+  readonly queued: number;
+  readonly sent: number;
+  readonly failed: number;
+  readonly skipped: number;
+}
+
+/** GET partners/organizations/:id/field/sms */
+export interface FieldSmsStatus {
+  readonly enabled: boolean;
+  readonly unavailableReason: 'SMS_DISABLED' | 'SMS_NOT_CONFIGURED' | null;
+  readonly organizationActive: boolean;
+  readonly sendingWindow: { readonly start: string; readonly end: string; readonly timezone: string } | null;
+  readonly windowOpen: boolean;
+  readonly dailyLimit: number;
+  readonly usedToday: number;
+  readonly remainingToday: number;
+  readonly maxRecipients: number;
+  readonly maxSegments: number;
+  readonly frequencyCapDays: number | null;
+  /** « Grace (agent Zwanga) : », ajouté par le serveur devant le message. */
+  readonly prefix: string;
+  /** « Stop SMS: https://… », ajouté par le serveur à la fin (lien de désinscription). */
+  readonly suffixExample: string | null;
+  readonly recent: FieldSmsRecent[];
+}
+
+export interface SendFieldSmsInput {
+  readonly organizationId: string;
+  /** Même identifiant si l'envoi est rejoué après une coupure : le SMS ne part qu'une fois. */
+  readonly requestId: string;
+  readonly referralIds: string[];
+  readonly message: string;
+}
+
+export interface FieldSmsResult {
+  readonly campaignId: string | null;
+  readonly recipients: number;
+  readonly segments: number;
+  readonly excluded: Record<FieldSmsExclusion, number>;
+  readonly replayed: boolean;
+  readonly sendingWindow: FieldSmsStatus['sendingWindow'];
+  readonly windowOpen: boolean;
 }
 
 export interface ConversationMessage {
